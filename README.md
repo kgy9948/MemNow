@@ -1,0 +1,48 @@
+# MemNow
+
+**메모리 정보 · 정리 · 누수 감지 · 제한 · 프리셋** + CLI.
+**Memory info, cleanup, leak detection, limits and presets for Windows** + a CLI.
+
+**[🌐 웹사이트 · Website](https://kgy9948.github.io/MemNow/)** · [다운로드 · Download](../../releases/latest)
+
+## 기능
+- 사용량 구성: 사용 중 · 수정됨 · 대기(캐시) · 여유 · 압축됨 · 커밋 · 커널, 최근 10분 그래프
+- RAM 모듈: 슬롯 위치 · 용량 · 종류(DDR4/DDR5…) · 정격/실제 속도(XMP · EXPO 안내) · 제조사 · 제품명 · 전압 · 빈 슬롯 · 채널
+- 프로세스: 작업 관리자와 같은 '개인 작업 집합' + 커밋 + 작업 집합, 앱별 묶기 · 검색 · 작업 집합 비우기 · 메모리 우선순위 · 끝내기
+- 누수 감지: 10초마다 기록해 꾸준히 늘기만 하는 앱(분당 증가량 · 직선 적합도) 표시
+- 제한 규칙: 작업 집합 상한(부드럽게) · 커밋 하드 상한(Job Object) · 메모리 우선순위 낮춤 — 새로 뜨는 프로세스에도 자동 적용
+- 정리: 가볍게 · 대기 메모리 비우기 · 모두 정리(작업 집합 · 수정된 메모리 · 대기 · 같은 페이지 합치기)
+- 자동 정리 프리셋: 끔 · 최적(기본) · 효율 · 극한 — 창을 닫아도 알림 영역에서 계속
+- 심플 다크 / 심플 라이트(시스템 따름), 한국어 / English, 자체 자동 업데이트
+
+## CLI
+```
+memnow status
+memnow modules
+memnow top [--n 20] [--all]
+memnow clean [--light|--standby|--all]      (관리자)
+memnow trim <이름|PID>
+memnow leaks [--watch 300]
+memnow limit list | add <exe> <MB> [--hard|--low] | remove <exe>
+공통: --json  -q  -y
+```
+
+## 앱 성격
+| 항목 | MemNow |
+|---|---|
+| 관리자 권한 | O (필수) |
+| 자동 실행 | X |
+| LauncherNow 실행 버튼 | X |
+| LauncherNow 관리 · 업데이트 | O · O |
+| 앱 자체 자동 업데이트 | O |
+| 추가 테마 · 클로드 에디션 | X · X |
+| CLI | O |
+
+## 빌드
+.NET SDK 6 이상: `dotnet build -c Release` → `bin\Release\MemNow.exe` (.NET Framework 4.8, 런타임 설치 불필요).
+공용 코드 `src\Kit` 는 NowKit(NAMU.LABS 공용 UI · 업데이트 · CLI)에서 옵니다.
+
+## English
+MemNow shows where your RAM goes (in use, modified, standby, free, compressed, commit), reads your RAM modules (slot, size, type, rated vs. actual speed, maker, part number, empty slots), lists processes by private working set like Task Manager, flags apps whose memory keeps growing, applies per-app caps or memory priority, and cleans standby/modified memory and working sets manually or with presets. Windows 10/11, ~0.3 MB.
+
+MIT License · NAMU.LABS

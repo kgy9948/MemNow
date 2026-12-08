@@ -1,0 +1,149 @@
+# MemNow 영어 표 (한국어<TAB>English)
+메모리 정보 · 정리 · 누수 감지	Memory info, cleanup and leak detection
+한눈에	Overview
+RAM 모듈	RAM modules
+프로세스	Processes
+누수 감지	Leak detection
+제한	Limits
+관리자 권한이 없어 대기 메모리 · 정리 · 제한 기능이 꺼져 있습니다.	Without administrator rights, standby memory, cleanup and limits are turned off.
+열기	Open
+지금 정리	Clean now
+끝내기	Exit
+알림 영역에서 자동 정리 · 제한을 계속합니다. 끝내려면 아이콘을 오른쪽 클릭하세요.	Auto cleanup and limits keep running in the notification area. Right-click the icon to exit.
+메모리	Memory
+지금 메모리를 어디에 쓰고 있는지, 그리고 정리 · 자동 정리 프리셋.	Where your memory is going right now, plus cleanup and auto-cleanup presets.
+사용량	Usage
+정리	Cleanup
+쓰지 않는 메모리를 비워 사용 가능 메모리를 늘립니다	Free memory nobody is using to increase available memory
+관리자 권한이 필요합니다	Administrator rights required
+가볍게	Light
+대기 메모리 비우기	Clear standby memory
+모두 정리	Clean everything
+가볍게: 우선순위가 낮은 대기 메모리만 · 대기 메모리 비우기: 캐시해 둔 파일 데이터 전부 · 모두 정리: 작업 집합 · 수정된 메모리 · 대기 메모리 · 같은 페이지 합치기 (앱이 잠깐 느려질 수 있음)	Light: low-priority standby memory only · Clear standby: all cached file data · Clean everything: working sets, modified memory, standby memory and page combining (apps may be briefly slower)
+정리 중…	Cleaning…
+정리하지 못했습니다 (권한 확인)	Couldn't clean (check permissions)
+{0} 확보 · {1}	Freed {0} · {1}
+자동 정리 프리셋	Auto-cleanup preset
+MemNow 가 켜져 있는 동안 (창을 닫아도 알림 영역에서 계속)	While MemNow is running (keeps going in the notification area after you close the window)
+자세히	Details
+커밋	Commit
+캐시	Cache
+압축됨	Compressed
+커널 (페이징 · 비페이징)	Kernel (paged · non-paged)
+스레드 · 핸들	Threads · handles
+{0}% 사용 중 · 사용 가능 {1}	{0}% in use · {1} available
+사용 중	In use
+수정됨	Modified
+대기 (캐시)	Standby (cache)
+여유	Free
+사용 가능	Available
+메인보드가 알려 주는(SMBIOS) 메모리 모듈 정보입니다.	Memory module information reported by the motherboard (SMBIOS).
+모듈 정보를 읽지 못했습니다: 	Couldn't read module info: 
+슬롯	Slots
+{0}개 중 {1}개 사용 · 빈 슬롯 {2}개	{1} of {0} used · {2} empty
+모듈 {0}개 (슬롯 수를 알 수 없음)	{0} modules (slot count unknown)
+채널	Channels
+정격 {0} MT/s · 실제 {1} MT/s	Rated {0} MT/s · running at {1} MT/s
+속도	Speed
+실제 속도가 정격보다 낮습니다. BIOS 에서 XMP / EXPO 프로필을 켜면 정격 속도로 동작할 수 있습니다 (메인보드 · CPU 지원 범위 안에서).	Running below the rated speed. Enabling the XMP / EXPO profile in BIOS may let it run at the rated speed (within what your motherboard and CPU support).
+최대 용량	Max capacity
+메인보드 기준 {0}	{0} (motherboard limit)
+빈 슬롯	Empty slot
+(빈 슬롯)	(empty slot)
+모듈을 더 꽂을 수 있습니다	You can add another module here
+용량	Capacity
+제조사	Manufacturer
+제품명	Part number
+전압	Voltage
+다시 읽기	Read again
+이름	Name
+작업 집합	Working set
+PID · 개수	PID · count
+차지하는 비율	Share
+메모리 = 작업 관리자와 같은 '개인 작업 집합'. 커밋 = 그 앱이 예약한 전체 메모리. 오른쪽 클릭으로 정리 · 제한 · 끝내기.	Memory = private working set, as in Task Manager. Commit = all memory the app has reserved. Right-click to trim, limit or end.
+앱별로 묶기	Group by app
+이름으로 찾기	Search by name
+{0}개	{0}
+프로세스 {0}개 · 개인 작업 집합 합계 {1}	{0} processes · {1} private working set in total
+작업 집합 비우기	Trim working set
+{0}: {1}개 프로세스의 작업 집합을 비웠습니다.	{0}: trimmed the working set of {1} processes.
+메모리 우선순위 낮추기	Lower memory priority
+{0}: {1}개 프로세스의 메모리 우선순위를 낮췄습니다.	{0}: lowered the memory priority of {1} processes.
+제한 규칙 만들기…	Create a limit rule…
+파일 위치 열기	Open file location
+{0} ({1}개 프로세스)를 끝냅니다. 저장하지 않은 내용은 사라집니다.	End {0} ({1} processes)? Unsaved work will be lost.
+증가 속도	Growth
+처음 → 지금	First → now
+관찰	Watched
+확신도	Confidence
+MemNow 가 켜져 있는 동안 10초마다 각 앱의 커밋 메모리를 기록해, 꾸준히 늘기만 하는 앱을 찾습니다 (5분 이상 관찰 · 분당 1 MB 이상 · 직선에 가까운 증가).	While MemNow runs it records each app's commit every 10 seconds and flags apps that only keep growing (watched 5+ minutes, 1+ MB per minute, steady growth).
+{0} MB/분	{0} MB/min
+{0}분	{0} min
+의심 {0}개 · {1}분째 관찰 중	{0} suspects · watching for {1} min
+관찰 중… ({0}분 / 최소 5분) — 창을 닫아도 알림 영역에서 계속 기록합니다.	Watching… ({0} of at least 5 min) — keeps recording in the notification area after you close the window.
+{0}분 동안 꾸준히 늘어나는 앱이 없습니다.	No app kept growing during {0} min.
+메모리 제한	Memory limits
+앱마다 메모리 상한이나 우선순위를 정합니다. MemNow 가 켜져 있는 동안 새로 실행되는 프로세스에도 자동으로 적용됩니다.	Set a memory cap or priority per app. While MemNow runs, rules are applied to newly started processes too.
+새 규칙	New rule
+작업 집합 상한 (부드럽게)	Working set cap (soft)
+커밋 하드 상한 (엄격)	Hard commit cap (strict)
+메모리 우선순위 낮춤	Lower memory priority
+추가	Add
+실행 파일	Executable
+방식	Mode
+상한 (MB)	Cap (MB)
+넘는 부분은 디스크 · 대기 목록으로 밀려납니다. 앱은 계속 동작하지만 느려질 수 있습니다.	Anything above the cap is pushed to disk / standby. The app keeps running but may slow down.
+넘으면 그 앱의 메모리 할당이 실패합니다. 앱이 오류를 내거나 꺼질 수 있으니 조심해서 쓰세요.	Above the cap the app's allocations fail. It may show errors or crash — use with care.
+메모리가 모자랄 때 이 앱의 메모리부터 밀려납니다. 상한은 쓰지 않습니다.	When memory runs low this app's memory is pushed out first. No cap is used.
+실행 파일 이름을 적으세요 (예: chrome.exe).	Enter an executable name (e.g. chrome.exe).
+규칙	Rules
+아직 규칙이 없습니다. 프로세스 페이지에서 오른쪽 클릭 → '제한 규칙 만들기' 로도 만들 수 있습니다.	No rules yet. You can also right-click an app on the Processes page → 'Create a limit rule'.
+커밋 하드 상한 {0} MB	Hard commit cap {0} MB
+작업 집합 상한 {0} MB	Working set cap {0} MB
+삭제	Delete
+규칙은 다음에 프로세스가 실행될 때도 적용됩니다. 이미 걸린 하드 상한은 그 프로세스가 끝날 때까지 유지됩니다.	Rules also apply the next time a process starts. A hard cap already applied stays until that process exits.
+알림 영역	Notification area
+자동 정리 프리셋 · 제한 규칙은 MemNow 가 켜져 있을 때만 동작합니다	Auto-cleanup presets and limit rules only work while MemNow is running
+창을 닫으면 알림 영역에서 계속 실행 (프리셋 · 규칙이 있을 때)	Keep running in the notification area when the window closes (when a preset or rule is active)
+MemNow 는 Windows 시작 시 자동으로 실행되지 않습니다. 필요할 때 켜 두세요.	MemNow doesn't start with Windows. Leave it running when you need it.
+작업 집합 비우기	Trim working sets
+수정된 메모리 쓰기	Write modified memory
+파일 캐시 줄이기	Shrink file cache
+낮은 우선순위 대기 메모리 비우기	Clear low-priority standby
+같은 페이지 합치기	Combine identical pages
+싱글 채널 (모듈 1개)	Single channel (one module)
+듀얼 채널 (같은 모듈 {0}개)	Dual channel ({0} identical modules)
+듀얼 채널 가능 (용량 · 모델이 서로 다름)	Dual channel possible (mixed sizes or models)
+모듈 {0}개 — 일부만 듀얼 채널로 동작할 수 있음	{0} modules — only part may run in dual channel
+끔	Off
+최적	Optimal
+효율	Efficient
+극한	Extreme
+자동으로 아무것도 하지 않습니다.	Does nothing automatically.
+사용 가능 메모리가 15% 아래로 떨어지면 우선순위가 낮은 대기 메모리만 비웁니다. 성능 손해가 거의 없어 대부분에게 알맞습니다.	When available memory drops below 15%, clears only low-priority standby memory. Almost no performance cost — right for most people.
+사용 가능 메모리가 25% 아래면 대기 메모리를 비우고, 뒤에서 쉬고 있는 앱의 작업 집합을 줄입니다 (10분에 한 번까지).	Below 25% available, clears standby memory and trims idle background apps (at most every 10 minutes).
+3분마다 모든 작업 집합 · 수정된 메모리 · 대기 메모리를 비우고 같은 페이지를 합치며, 뒤에 있는 앱의 메모리 우선순위를 낮춥니다. 메모리는 가장 많이 확보되지만 앱이 다시 불러오느라 잠깐씩 느려질 수 있습니다.	Every 3 minutes clears all working sets, modified and standby memory, combines pages and lowers background apps' memory priority. Frees the most memory, but apps may stutter while they reload.
+알 수 없는 명령: {0}	Unknown command: {0}
+사용법: memnow <명령> [옵션] [--json] [-q] [-y]	Usage: memnow <command> [options] [--json] [-q] [-y]
+메모리 사용량 · 구성 (대기 · 수정됨 · 여유는 관리자 터미널에서)	Memory usage and breakdown (standby / modified / free need an admin terminal)
+RAM 모듈 · 슬롯 · 속도 · 제조사 · 제품명	RAM modules, slots, speed, manufacturer, part number
+메모리를 많이 쓰는 앱 (--all: 프로세스마다)	Apps using the most memory (--all: per process)
+정리 (관리자): 가볍게 · 대기 메모리 · 모두 (기본 --standby)	Clean (admin): light · standby · everything (default --standby)
+그 앱의 작업 집합 비우기	Trim that app's working set
+지정한 초 동안 지켜보고 꾸준히 느는 앱 찾기	Watch for the given seconds and find apps that keep growing
+제한 규칙 (MemNow 창이 켜져 있을 때 적용)	Limit rules (applied while the MemNow window is running)
+(대기 · 수정됨 · 여유는 관리자 터미널에서 볼 수 있습니다)	(standby, modified and free are shown in an admin terminal)
+종류	Type
+속도 (정격/실제)	Speed (rated/actual)
+합계 {0} · 슬롯 {1}/{2} · {3}	Total {0} · slots {1}/{2} · {3}
+이름이나 PID 를 주세요.	Give a name or PID.
+찾지 못했습니다: {0}	Not found: {0}
+{0}개 중 {1}개 비움	Trimmed {1} of {0}
+관찰 중… {0}초 남음	Watching… {0}s left
+{0}초 동안 꾸준히 늘어나는 앱이 없습니다.	No app kept growing during {0}s.
+규칙이 없습니다.	No rules.
+상한(MB)을 16 이상으로 주세요.	Give a cap of at least 16 MB.
+규칙 추가: {0}	Rule added: {0}
+규칙 삭제: {0}	Rule removed: {0}
+규칙이 없습니다: {0}	No rule for {0}
+메모리를 많이 쓰는 앱	Top memory users

@@ -1,0 +1,189 @@
+using System;
+using System.Collections.Generic;
+using System.Drawing;
+using System.Linq;
+using System.Threading;
+using NowKit;
+
+namespace MemNow
+{
+    static class Program
+    {
+        [STAThread]
+        static int Main(string[] args)
+        {
+            Kit.Meta = new AppMeta
+            {
+                Name = "MemNow", Repo = "kgy9948/MemNow", Brand = Color.FromArgb(0xC5, 0x48, 0xD0),
+                DescKo = "메모리 정보 · 정리 · 누수 감지", DescEn = "Memory info, cleanup and leak detection",
+                NeedsAdmin = true, ExtraThemes = false, Cli = true,
+            };
+            if (Updater.HandleApplyUpdate(args)) return 0;
+            if (args.Length >= 2 && args[0] == "--shot") { DevShot.Run(args, () => { MainForm.Demo(); return new MainForm(); }); return 0; }
+            if (args.Length > 0 && !args[0].StartsWith("--")) return CliMain(args);
+            if (args.Length > 0 && (args[0] == "--help" || args[0] == "-h" || args[0] == "/?")) return CliMain(new[] { "help" });
+            if (Kit.ElevateIfNeeded(args)) return 0;
+            if (!Kit.SingleInstance()) return 0;
+            Monitor.Start();
+            Kit.RunGui(() => new MainForm());
+            return 0;
+        }
+
+        static int CliMain(string[] argv)
+        {
+            Cli.Begin();
+            var a = Cli.Parse(argv);
+            string cmd = a[0].ToLowerInvariant(); a.RemoveAt(0);
+            try
+            {
+                switch (cmd)
+                {
+                    case "status": return Status();
+                    case "modules": return ModulesCmd();
+                    case "top": return Top(a);
+                    case "clean": return Clean(a);
+                    case "leaks": return Leaks(a);
+                    case "limit": return Limit(a);
+                    case "trim": return Trim(a);
+                    case "version": Cli.Out("MemNow " + Kit.Version); return 0;
+                    case "help": case "-h": case "--help": case "/?": Help(); return 0;
+                    default: Cli.Err(I18n.F("알 수 없는 명령: {0}", cmd)); Help(); return 2;
+                }
+            }
+            catch (Exception ex) { Cli.ProgressEnd(); Cli.Err(ex.GetBaseException().Message); return 1; }
+        }
+
+        static void Help()
+        {
+            Cli.Out("MemNow " + Kit.Version + " — " + I18n.T("메모리 정보 · 정리 · 누수 감지"));
+            Cli.Out("");
+            Cli.Out(I18n.T("사용법: memnow <명령> [옵션] [--json] [-q] [-y]"));
+            Cli.Out("");
+            foreach (var (u, d) in new[] {
+                ("status", "메모리 사용량 · 구성 (대기 · 수정됨 · 여유는 관리자 터미널에서)"),
+                ("modules", "RAM 모듈 · 슬롯 · 속도 · 제조사 · 제품명"),
+                ("top [--n 20] [--all]", "메모리를 많이 쓰는 앱 (--all: 프로세스마다)"),
+                ("clean [--light|--standby|--all]", "정리 (관리자): 가볍게 · 대기 메모리 · 모두 (기본 --standby)"),
+                ("trim <이름|PID>", "그 앱의 작업 집합 비우기"),
+                ("leaks [--watch 300]", "지정한 초 동안 지켜보고 꾸준히 느는 앱 찾기"),
+                ("limit list | add <exe> <MB> [--hard|--low] | remove <exe>", "제한 규칙 (MemNow 창이 켜져 있을 때 적용)") })
+            { Cli.Out("  " + u); Cli.Out("      " + I18n.T(d)); }
+        }
+
+        static int Status()
+        {
+            Procs.Snapshot();
+            var s = Mem.Status();
+            if (Cli.Json) { Cli.JsonOut(new Dictionary<string, object> { ["total"] = s.Total, ["available"] = s.Available, ["inUse"] = s.InUse, ["standby"] = s.Standby, ["modified"] = s.Modified, ["free"] = s.Free, ["compressed"] = s.Compressed, ["cache"] = s.Cache, ["commit"] = s.CommitTotal, ["commitLimit"] = s.CommitLimit, ["load"] = s.Load }); return 0; }
+            var rows = new List<IList<string>>
+            {
+                new[] { I18n.T("사용 중"), Kit.Size(s.InUse) + " / " + Kit.Size(s.Total) + "  (" + (int)Math.Round(s.UsedRatio * 100) + "%)" },
+                new[] { I18n.T("사용 가능"), Kit.Size(s.Available) },
+            };
+            if (s.Standby >= 0) { rows.Add(new[] { I18n.T("대기 (캐시)"), Kit.Size(s.Standby) }); rows.Add(new[] { I18n.T("수정됨"), Kit.Size(s.Modified) }); rows.Add(new[] { I18n.T("여유"), Kit.Size(s.Free) }); }
+            if (s.Compressed >= 0) rows.Add(new[] { I18n.T("압축됨"), Kit.Size(s.Compressed) });
+            rows.Add(new[] { I18n.T("커밋"), Kit.Size(s.CommitTotal) + " / " + Kit.Size(s.CommitLimit) });
+            rows.Add(new[] { I18n.T("캐시"), Kit.Size(s.Cache) });
+            Cli.Table(new[] { "", "" }, rows);
+            if (s.Standby < 0) Cli.Out(I18n.T("(대기 · 수정됨 · 여유는 관리자 터미널에서 볼 수 있습니다)"));
+            return 0;
+        }
+
+        static int ModulesCmd()
+        {
+            var r = Modules.Read();
+            if (Cli.Json) { Cli.JsonOut(new Dictionary<string, object> { ["slots"] = r.Slots, ["maxCapacity"] = r.MaxCapacity, ["modules"] = r.Modules.Where(m => !m.Empty).Select(m => new Dictionary<string, object> { ["slot"] = m.Slot, ["bank"] = m.Bank, ["capacity"] = m.Capacity, ["type"] = m.Type, ["speed"] = m.Speed, ["configured"] = m.Configured, ["maker"] = m.Maker, ["part"] = m.Part, ["voltageMv"] = m.VoltageMv }).ToList() }); return 0; }
+            if (r.Error != null) Cli.Err(r.Error);
+            Cli.Table(new[] { I18n.T("슬롯"), I18n.T("용량"), I18n.T("종류"), I18n.T("속도 (정격/실제)"), I18n.T("제조사"), I18n.T("제품명") },
+                r.Modules.Select(m => (IList<string>)(m.Empty ? new[] { I18n.T("(빈 슬롯)"), "", "", "", "", "" } : new[] { m.Slot, Kit.Size(m.Capacity), m.Type, m.Speed + "/" + (m.Configured > 0 ? m.Configured : m.Speed), m.Maker, m.Part })));
+            Cli.Out(I18n.F("합계 {0} · 슬롯 {1}/{2} · {3}", Kit.Size(r.Total), r.Used, r.Slots, I18n.T(r.Channel)));
+            return 0;
+        }
+
+        static int Top(List<string> a)
+        {
+            int n = int.TryParse(Cli.Opt(a, "--n"), out var nn) ? nn : 20; bool all = Cli.Flag(a, "--all");
+            var ps = Procs.Snapshot();
+            var rows = all ? ps.Select(p => (p.Name, p.Pid.ToString(), p.PrivateWs, p.Commit, p.WorkingSet)).ToList()
+                           : ps.GroupBy(p => p.Name, StringComparer.OrdinalIgnoreCase).Select(g => (g.Key, g.Count() > 1 ? "×" + g.Count() : g.First().Pid.ToString(), g.Sum(x => x.PrivateWs), g.Sum(x => x.Commit), g.Sum(x => x.WorkingSet))).ToList();
+            rows = rows.OrderByDescending(x => x.Item3).Take(n).ToList();
+            if (Cli.Json) { Cli.JsonOut(rows.Select(x => new Dictionary<string, object> { ["name"] = x.Item1, ["pid"] = x.Item2, ["private"] = x.Item3, ["commit"] = x.Item4, ["workingSet"] = x.Item5 }).ToList()); return 0; }
+            Cli.Table(new[] { I18n.T("이름"), all ? "PID" : I18n.T("PID · 개수"), I18n.T("메모리"), I18n.T("커밋"), I18n.T("작업 집합") }, rows.Select(x => (IList<string>)new[] { x.Item1, x.Item2, Kit.Size(x.Item3), Kit.Size(x.Item4), Kit.Size(x.Item5) }));
+            return 0;
+        }
+
+        static int Clean(List<string> a)
+        {
+            if (!Cli.NeedAdmin()) return 5;
+            bool light = Cli.Flag(a, "--light"), all = Cli.Flag(a, "--all");
+            var r = all ? Mem.Clean(true, true, true, false, true, true) : light ? Mem.Clean(false, false, true, true, false, false) : Mem.Clean(false, false, true, false, false, false);
+            if (Cli.Json) { Cli.JsonOut(new Dictionary<string, object> { ["freed"] = r.Freed, ["before"] = r.Before, ["after"] = r.After, ["done"] = r.Done.ToList() }); return 0; }
+            Cli.Out(I18n.F("{0} 확보 · {1}", Kit.Size(r.Freed), string.Join(" · ", r.Done.Select(I18n.T))));
+            return r.Done.Length > 0 ? 0 : 1;
+        }
+
+        static int Trim(List<string> a)
+        {
+            if (a.Count == 0) { Cli.Err("이름이나 PID 를 주세요."); return 2; }
+            var ps = Procs.Snapshot();
+            var hit = int.TryParse(a[0], out var pid) ? ps.Where(p => p.Pid == pid).ToList() : ps.Where(p => string.Equals(p.Name, a[0].Replace(".exe", ""), StringComparison.OrdinalIgnoreCase)).ToList();
+            if (hit.Count == 0) { Cli.Err(I18n.F("찾지 못했습니다: {0}", a[0])); return 3; }
+            int n = hit.Count(p => Procs.Trim(p.Pid));
+            Cli.Out(I18n.F("{0}개 중 {1}개 비움", hit.Count, n));
+            return n > 0 ? 0 : 1;
+        }
+
+        static int Leaks(List<string> a)
+        {
+            int sec = int.TryParse(Cli.Opt(a, "--watch"), out var w) ? w : 300;
+            var end = DateTime.Now.AddSeconds(sec);
+            while (true)
+            {
+                var ps = Procs.Snapshot();
+                Procs.Record(ps, Mem.Status(), true);
+                if (DateTime.Now >= end) break;
+                Cli.Progress(I18n.F("관찰 중… {0}초 남음", (int)(end - DateTime.Now).TotalSeconds));
+                Thread.Sleep(Math.Min(10000, Math.Max(1000, sec * 1000 / 12)));
+            }
+            Cli.ProgressEnd();
+            var leaks = Procs.Leaks(Math.Min(5, sec / 60.0 * 0.8), 1, 20L << 20);
+            if (Cli.Json) { Cli.JsonOut(leaks.Select(l => new Dictionary<string, object> { ["name"] = l.Name, ["pid"] = l.Pid, ["mbPerMin"] = Math.Round(l.MbPerMin, 2), ["start"] = l.Start, ["now"] = l.Now, ["minutes"] = Math.Round(l.Minutes, 1), ["r2"] = Math.Round(l.R2, 3) }).ToList()); return 0; }
+            if (leaks.Count == 0) { Cli.Out(I18n.F("{0}초 동안 꾸준히 늘어나는 앱이 없습니다.", sec)); return 0; }
+            Cli.Table(new[] { I18n.T("이름"), "PID", "MB/min", I18n.T("처음 → 지금"), "R²" }, leaks.Select(l => (IList<string>)new[] { l.Name, l.Pid.ToString(), l.MbPerMin.ToString("0.0"), Kit.Size(l.Start) + " → " + Kit.Size(l.Now), l.R2.ToString("0.00") }));
+            return 0;
+        }
+
+        static int Limit(List<string> a)
+        {
+            string sub = a.Count > 0 ? a[0].ToLowerInvariant() : "list";
+            if (sub == "list")
+            {
+                if (Cli.Json) { Cli.JsonOut(Procs.Rules.Select(r => new Dictionary<string, object> { ["exe"] = r.Exe, ["mode"] = r.Mode, ["mb"] = r.Mb }).ToList()); return 0; }
+                if (Procs.Rules.Count == 0) { Cli.Out("규칙이 없습니다."); return 0; }
+                Cli.Table(new[] { "exe", I18n.T("방식"), "MB" }, Procs.Rules.Select(r => (IList<string>)new[] { r.Exe, r.Mode, r.Mode == "low" ? "" : r.Mb.ToString() }));
+                return 0;
+            }
+            if (sub == "add" && a.Count >= 2)
+            {
+                bool hard = Cli.Flag(a, "--hard"), low = Cli.Flag(a, "--low");
+                string exe = a[1]; if (!exe.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) exe += ".exe";
+                int mb = a.Count >= 3 && int.TryParse(a[2], out var m) ? m : 0;
+                if (!low && mb < 16) { Cli.Err("상한(MB)을 16 이상으로 주세요."); return 2; }
+                Procs.Rules.RemoveAll(r => string.Equals(r.Exe, exe, StringComparison.OrdinalIgnoreCase));
+                Procs.Rules.Add(new Rule { Exe = exe, Mode = hard ? "hard" : low ? "low" : "ws", Mb = mb });
+                Procs.SaveRules();
+                Cli.Out(I18n.F("규칙 추가: {0}", exe));
+                return 0;
+            }
+            if (sub == "remove" && a.Count >= 2)
+            {
+                string exe = a[1]; if (!exe.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) exe += ".exe";
+                int n = Procs.Rules.RemoveAll(r => string.Equals(r.Exe, exe, StringComparison.OrdinalIgnoreCase));
+                Procs.SaveRules();
+                Cli.Out(n > 0 ? I18n.F("규칙 삭제: {0}", exe) : I18n.F("규칙이 없습니다: {0}", exe));
+                return n > 0 ? 0 : 3;
+            }
+            Help(); return 2;
+        }
+    }
+}

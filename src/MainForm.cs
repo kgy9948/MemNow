@@ -1,0 +1,442 @@
+using System;
+using System.Collections.Generic;
+using System.Drawing;
+using System.Drawing.Drawing2D;
+using System.IO;
+using System.Linq;
+using System.Threading.Tasks;
+using System.Windows.Forms;
+using NowKit;
+using NowKit.UI;
+
+namespace MemNow
+{
+    /// <summary>메모리 구성 막대 (사용 중 · 수정됨 · 대기 · 여유)</summary>
+    sealed class StackBar : Control
+    {
+        public (long v, Color c, string label)[] Parts = new (long, Color, string)[0];
+        public long Total;
+        public StackBar(int w) { SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint | ControlStyles.ResizeRedraw | ControlStyles.SupportsTransparentBackColor, true); BackColor = Color.Transparent; Size = new Size(w, T.Dpi(54)); }
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var t = T.Cur; var g = e.Graphics; Theme.HQ(g);
+            var r = new Rectangle(0, 0, Width - 1, T.Dpi(22));
+            using (var p = Theme.RoundRect(r, T.Dpi(7))) { using (var b = new SolidBrush(t.Surface2)) g.FillPath(b, p); g.SetClip(p); }
+            float x = 0;
+            foreach (var (v, c, _) in Parts)
+            {
+                if (v <= 0 || Total <= 0) continue;
+                float w = (float)(v / (double)Total * r.Width);
+                using (var b = new SolidBrush(c)) g.FillRectangle(b, x, 0, w + 0.5f, r.Height);
+                x += w;
+            }
+            g.ResetClip();
+            int lx = 0, ly = T.Dpi(30);
+            foreach (var (v, c, label) in Parts)
+            {
+                if (v < 0) continue;
+                using (var b = new SolidBrush(c)) g.FillEllipse(b, lx, ly + T.Dpi(4), T.Dpi(9), T.Dpi(9));
+                string s = I18n.T(label) + " " + Kit.Size(v);
+                TextRenderer.DrawText(g, s, t.Small, new Point(lx + T.Dpi(13), ly), t.SubText, TextFormatFlags.NoPadding);
+                lx += T.Dpi(13) + TextRenderer.MeasureText(g, s, t.Small, Size.Empty, TextFormatFlags.NoPadding).Width + T.Dpi(16);
+            }
+        }
+    }
+
+    /// <summary>최근 사용량 그래프</summary>
+    sealed class Spark : Control
+    {
+        public List<double> Values = new List<double>();
+        public Color Line = Color.Empty;
+        public bool Fit;
+        public Spark(int w, int h) { SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint | ControlStyles.ResizeRedraw | ControlStyles.SupportsTransparentBackColor, true); BackColor = Color.Transparent; Size = new Size(w, h); }
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var t = T.Cur; var g = e.Graphics; Theme.HQ(g);
+            var c = Line.IsEmpty ? t.Accent : Line;
+            using (var p = new Pen(t.Border)) { for (int i = 1; i < 4; i++) { int y = Height * i / 4; g.DrawLine(p, 0, y, Width, y); } }
+            if (Values.Count < 2) return;
+            var pts = new List<PointF>();
+            int n = Values.Count; float step = (Width - 2) / (float)Math.Max(1, Fit ? n - 1 : 299);
+            float x0 = Width - 1 - step * (n - 1);
+            for (int i = 0; i < n; i++) pts.Add(new PointF(x0 + i * step, (float)(Height - 2 - Math.Min(1, Math.Max(0, Values[i])) * (Height - 4))));
+            var fill = new List<PointF>(pts) { new PointF(pts.Last().X, Height), new PointF(pts[0].X, Height) };
+            using (var b = new LinearGradientBrush(new Rectangle(0, 0, Width, Height), Color.FromArgb(t.Dark ? 90 : 70, c), Color.FromArgb(0, c), 90f)) g.FillPolygon(b, fill.ToArray());
+            using (var p = new Pen(c, T.Dpi(2))) g.DrawLines(p, pts.ToArray());
+        }
+    }
+
+    public sealed class MainForm : KitForm
+    {
+        static NotifyIcon _tray;
+        static bool _exit;
+        static RamInfo _ram;
+        static bool _group = true;
+
+        public MainForm() : base(1100, 740)
+        {
+            AddPage("home", "한눈에", "", BuildHome);
+            AddPage("modules", "RAM 모듈", "", BuildModules);
+            AddFillPage("procs", "프로세스", "", BuildProcs);
+            AddFillPage("leaks", "누수 감지", "", BuildLeaks);
+            AddPage("limits", "제한", "", BuildLimits);
+            ExtraSettings = BuildMore;
+            AddSettingsPage();
+            Monitor.Updated += OnSample;
+            Presets.Cleaned += OnAutoClean;
+            FormClosed += (s, e) => { Monitor.Updated -= OnSample; Presets.Cleaned -= OnAutoClean; };
+            if (!Kit.IsAdmin) Shown += (s, e) => Banner("관리자 권한이 없어 대기 메모리 · 정리 · 제한 기능이 꺼져 있습니다.", ("닫기", () => Banner(null), false));
+            SetupTray();
+        }
+
+        static bool TrayOn => Kit.GetBool("tray", true);
+        void SetupTray()
+        {
+            if (_tray != null) return;
+            _tray = new NotifyIcon { Icon = Icon, Text = "MemNow", Visible = false };
+            var m = new ContextMenuStrip { Renderer = new TMenuRenderer() };
+            m.Items.Add(I18n.T("열기"), null, (s, e) => ShowMain());
+            m.Items.Add(I18n.T("지금 정리"), null, (s, e) => Task.Run(() => Mem.Clean(true, true, true, false, false, false)));
+            m.Items.Add(new ToolStripSeparator());
+            m.Items.Add(I18n.T("끝내기"), null, (s, e) => { _exit = true; _tray.Visible = false; foreach (Form f in Application.OpenForms.Cast<Form>().ToList()) f.Close(); });
+            _tray.ContextMenuStrip = m;
+            _tray.DoubleClick += (s, e) => ShowMain();
+        }
+        static void ShowMain() { var f = Application.OpenForms.OfType<MainForm>().FirstOrDefault(); if (f == null) return; f.Show(); f.WindowState = FormWindowState.Normal; f.Activate(); _tray.Visible = false; }
+
+        protected override void OnFormClosing(FormClosingEventArgs e)
+        {
+            // 프리셋 · 제한이 켜져 있으면 창을 닫아도 알림 영역에서 계속 (설정으로 끔)
+            bool busy = Presets.Current != "off" || Procs.Rules.Count > 0;
+            if (!_exit && e.CloseReason == CloseReason.UserClosing && TrayOn && busy && Kit.IsAdmin)
+            {
+                e.Cancel = true; Hide();
+                _tray.Icon = Icon; _tray.Visible = true;
+                if (!Kit.GetBool("tray.told", false)) { Kit.Set("tray.told", true); _tray.ShowBalloonTip(4000, "MemNow", I18n.T("알림 영역에서 자동 정리 · 제한을 계속합니다. 끝내려면 아이콘을 오른쪽 클릭하세요."), ToolTipIcon.Info); }
+            }
+            base.OnFormClosing(e);
+        }
+
+        void OnAutoClean(Mem.CleanResult r) { }
+
+        // ── 표본이 들어올 때마다 보이는 페이지만 갱신 ──
+        Action _live;
+        void OnSample()
+        {
+            if (IsDisposed || !Visible) return;
+            try { BeginInvoke(new Action(() => { if (!IsDisposed) _live?.Invoke(); })); } catch { }
+        }
+        protected override void OnLeavePage(string key) { _live = null; }
+
+        // ── 한눈에 ──
+        void BuildHome(FlowLayoutPanel f)
+        {
+            var t = T.Cur;
+            Header(f, "메모리", "지금 메모리를 어디에 쓰고 있는지, 그리고 정리 · 자동 정리 프리셋.");
+            int w = T.Dpi(640);
+            var card = new TCard("사용량");
+            var big = new Label { AutoSize = true, Font = t.Huge, ForeColor = t.Text, BackColor = Color.Transparent, Margin = new Padding(0, 0, 0, T.Dpi(2)) };
+            var sub = L.Text("", true);
+            var bar = new StackBar(w);
+            var spark = new Spark(w, T.Dpi(90)) { Margin = new Padding(0, T.Dpi(8), 0, 0) };
+            Full(card, big); Full(card, sub); Full(card, bar); Full(card, spark);
+            f.Controls.Add(card);
+
+            var clean = new TCard("정리", Kit.IsAdmin ? "쓰지 않는 메모리를 비워 사용 가능 메모리를 늘립니다" : "관리자 권한이 필요합니다");
+            var b1 = new TButton("가볍게", BtnKind.Normal, ""); var b2 = new TButton("대기 메모리 비우기", BtnKind.Normal, ""); var b3 = new TButton("모두 정리", BtnKind.Primary, "");
+            var res = L.Text("", true);
+            Full(clean, L.Row(b1, b2, b3)); Full(clean, res);
+            Full(clean, Sub("가볍게: 우선순위가 낮은 대기 메모리만 · 대기 메모리 비우기: 캐시해 둔 파일 데이터 전부 · 모두 정리: 작업 집합 · 수정된 메모리 · 대기 메모리 · 같은 페이지 합치기 (앱이 잠깐 느려질 수 있음)"));
+            foreach (var b in new[] { b1, b2, b3 }) b.Enabled = Kit.IsAdmin;
+            async void Run(TButton b, bool ws, bool mod, bool sb, bool low, bool comb)
+            {
+                foreach (var x in new[] { b1, b2, b3 }) x.Enabled = false;
+                res.Text = I18n.T("정리 중…");
+                var r = await Task.Run(() => Mem.Clean(ws, mod, sb, low, comb, ws));
+                if (res.IsDisposed) return;
+                res.Text = r.Done.Length == 0 ? I18n.T("정리하지 못했습니다 (권한 확인)") : I18n.F("{0} 확보 · {1}", Kit.Size(r.Freed), string.Join(" · ", r.Done.Select(I18n.T)));
+                foreach (var x in new[] { b1, b2, b3 }) x.Enabled = true;
+                Monitor.Sample();
+            }
+            b1.Click += (s, e) => Run(b1, false, false, true, true, false);
+            b2.Click += (s, e) => Run(b2, false, false, true, false, false);
+            b3.Click += (s, e) => Run(b3, true, true, true, false, true);
+            f.Controls.Add(clean);
+
+            var pc = new TCard("자동 정리 프리셋", "MemNow 가 켜져 있는 동안 (창을 닫아도 알림 영역에서 계속)");
+            var seg = new TSegment(Presets.Names.Select(I18n.T).ToArray());
+            int cur = Array.IndexOf(Presets.Ids, Presets.Current); seg.SelectedIndex = Math.Max(0, cur);
+            var pd = L.Text(I18n.T(Presets.Descs[Math.Max(0, cur)]), true, 620);
+            seg.SelectedIndexChanged += (s, e) => { Presets.Current = Presets.Ids[seg.SelectedIndex]; pd.Text = I18n.T(Presets.Descs[seg.SelectedIndex]); };
+            seg.Enabled = Kit.IsAdmin;
+            Full(pc, seg); Full(pc, pd);
+            f.Controls.Add(pc);
+
+            var det = new TCard("자세히");
+            var grid = new TableLayoutPanel { AutoSize = true, ColumnCount = 4, BackColor = Color.Transparent, Margin = Padding.Empty };
+            var vals = new Dictionary<string, Label>();
+            foreach (var k in new[] { "커밋", "캐시", "압축됨", "커널 (페이징 · 비페이징)", "프로세스", "스레드 · 핸들" })
+            {
+                grid.Controls.Add(new Label { Text = I18n.T(k), AutoSize = true, ForeColor = t.SubText, BackColor = Color.Transparent, Margin = new Padding(0, T.Dpi(3), T.Dpi(14), T.Dpi(3)) });
+                var v = new Label { AutoSize = true, ForeColor = t.Text, BackColor = Color.Transparent, Margin = new Padding(0, T.Dpi(3), T.Dpi(36), T.Dpi(3)) };
+                grid.Controls.Add(v); vals[k] = v;
+            }
+            Full(det, grid);
+            f.Controls.Add(det);
+
+            void Update()
+            {
+                var s = Monitor.Status; if (s == null) return;
+                big.Text = Kit.Size(s.InUse) + "  /  " + Kit.Size(s.Total);
+                sub.Text = I18n.F("{0}% 사용 중 · 사용 가능 {1}", (int)Math.Round(s.UsedRatio * 100), Kit.Size(s.Available));
+                var parts = new List<(long, Color, string)> { (s.InUse - Math.Max(0, s.Modified), t.Accent, "사용 중") };
+                if (s.Modified >= 0) parts.Add((s.Modified, Kit.Mix(t.Accent, t.Warn, 0.7), "수정됨"));
+                if (s.Standby >= 0) { parts.Add((s.Standby, Kit.Mix(t.Surface2, t.Accent, 0.35), "대기 (캐시)")); parts.Add((s.Free, t.Surface2, "여유")); }
+                else parts.Add((s.Available, t.Surface2, "사용 가능"));
+                bar.Total = s.Total; bar.Parts = parts.ToArray(); bar.Invalidate();
+                lock (Procs.SysHist) spark.Values = Procs.SysHist.Select(x => s.Total > 0 ? x.used / (double)s.Total : 0).ToList();
+                spark.Invalidate();
+                vals["커밋"].Text = Kit.Size(s.CommitTotal) + " / " + Kit.Size(s.CommitLimit);
+                vals["캐시"].Text = Kit.Size(s.Cache);
+                vals["압축됨"].Text = s.Compressed >= 0 ? Kit.Size(s.Compressed) : "—";
+                vals["커널 (페이징 · 비페이징)"].Text = Kit.Size(s.KernelPaged) + " · " + Kit.Size(s.KernelNonpaged);
+                vals["프로세스"].Text = s.Processes.ToString("N0");
+                vals["스레드 · 핸들"].Text = s.Threads.ToString("N0") + " · " + s.Handles.ToString("N0");
+            }
+            Update();
+            _live = Update;
+        }
+
+        // ── RAM 모듈 ──
+        void BuildModules(FlowLayoutPanel f)
+        {
+            var t = T.Cur;
+            Header(f, "RAM 모듈", "메인보드가 알려 주는(SMBIOS) 메모리 모듈 정보입니다.");
+            if (_ram == null) _ram = Modules.Read();
+            var r = _ram;
+            var sum = new TCard(Kit.Size(r.Total) + (r.Modules.FirstOrDefault(m => !m.Empty)?.Type is string ty && ty != "" ? "  " + ty : ""), r.Error != null ? I18n.T("모듈 정보를 읽지 못했습니다: ") + r.Error : null);
+            var used = r.Modules.Where(m => !m.Empty).ToList();
+            Row(sum, "슬롯", L.Text(r.Slots > 0 ? I18n.F("{0}개 중 {1}개 사용 · 빈 슬롯 {2}개", r.Slots, r.Used, Math.Max(0, r.Slots - r.Used)) : I18n.F("모듈 {0}개 (슬롯 수를 알 수 없음)", r.Used)));
+            Row(sum, "채널", L.Text(I18n.T(r.Channel)));
+            if (used.Count > 0)
+            {
+                int rated = used.Max(m => m.Speed), conf = used.Min(m => m.Configured > 0 ? m.Configured : m.Speed);
+                var sp = L.Text(I18n.F("정격 {0} MT/s · 실제 {1} MT/s", rated, conf));
+                if (conf > 0 && rated > 0 && conf < rated) sp.ForeColor = t.Warn;
+                Row(sum, "속도", sp);
+                if (conf > 0 && rated > 0 && conf < rated) Full(sum, Sub("실제 속도가 정격보다 낮습니다. BIOS 에서 XMP / EXPO 프로필을 켜면 정격 속도로 동작할 수 있습니다 (메인보드 · CPU 지원 범위 안에서)."));
+            }
+            if (r.MaxCapacity > 0) Row(sum, "최대 용량", L.Text(I18n.F("메인보드 기준 {0}", Kit.Size(r.MaxCapacity))));
+            f.Controls.Add(sum);
+            foreach (var m in r.Modules)
+            {
+                var c = new TCard(m.Empty ? I18n.T("빈 슬롯") : (m.Slot + (m.Bank != "" && m.Bank != m.Slot ? "  ·  " + m.Bank : "")), m.Empty ? I18n.T("모듈을 더 꽂을 수 있습니다") : null);
+                if (!m.Empty)
+                {
+                    Row(c, "용량", L.Text(Kit.Size(m.Capacity) + (m.Type != "" ? "  " + m.Type : "") + (m.Form != "" ? "  " + m.Form : "")));
+                    Row(c, "속도", L.Text(m.Configured > 0 && m.Configured != m.Speed ? I18n.F("정격 {0} MT/s · 실제 {1} MT/s", m.Speed, m.Configured) : m.Speed + " MT/s"));
+                    Row(c, "제조사", L.Text(m.Maker == "" ? "—" : m.Maker));
+                    Row(c, "제품명", L.Text(m.Part == "" ? "—" : m.Part));
+                    if (m.VoltageMv > 0) Row(c, "전압", L.Text((m.VoltageMv / 1000.0).ToString("0.00") + " V"));
+                }
+                f.Controls.Add(c);
+            }
+            var re = new TButton("다시 읽기", BtnKind.Normal, "");
+            re.Click += (s, e) => { _ram = null; RefreshPage(); };
+            f.Controls.Add(re);
+        }
+
+        // ── 프로세스 ──
+        Control ListFrame(string title, string desc, TList list, out FlowLayoutPanel tools, out Label status)
+        {
+            var t = T.Cur;
+            var p = new Panel { BackColor = t.Window, Padding = new Padding(T.Dpi(28), T.Dpi(20), T.Dpi(20), T.Dpi(14)) };
+            var head = new FlowLayoutPanel { Dock = DockStyle.Top, FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoSize = true, BackColor = t.Window };
+            Header(head, title, desc);
+            var tl = tools = new FlowLayoutPanel { AutoSize = true, WrapContents = true, BackColor = t.Window, Margin = new Padding(0, 0, 0, T.Dpi(10)) };
+            head.Controls.Add(tl);
+            status = new Label { Dock = DockStyle.Bottom, Height = T.Fh(30), ForeColor = t.SubText, BackColor = t.Window, TextAlign = ContentAlignment.MiddleLeft, AutoEllipsis = true };
+            var frame = new Panel { Dock = DockStyle.Fill, BackColor = t.Border, Padding = new Padding(1) };
+            list.Dock = DockStyle.Fill; list.SetRowHeight(30);
+            frame.Controls.Add(list);
+            p.Controls.Add(frame); p.Controls.Add(status); p.Controls.Add(head);
+            p.Resize += (s, e) => tl.MaximumSize = new Size(Math.Max(100, p.ClientSize.Width - p.Padding.Horizontal), 0);
+            return p;
+        }
+
+        sealed class Group { public string Name; public List<PInfo> Ps; public long Priv, Commit, Ws; }
+
+        Control BuildProcs()
+        {
+            var t = T.Cur;
+            var list = new TList { BarColumn = 5 };
+            list.Col("이름", 240).Col("메모리", 100, 1).Col("커밋", 100, 1).Col("작업 집합", 100, 1).Col("PID · 개수", 90, 1).Col("차지하는 비율", 200);
+            var page = ListFrame("프로세스", "메모리 = 작업 관리자와 같은 '개인 작업 집합'. 커밋 = 그 앱이 예약한 전체 메모리. 오른쪽 클릭으로 정리 · 제한 · 끝내기.", list, out var tools, out var status);
+            var grp = new TCheck("앱별로 묶기") { Checked = _group };
+            var search = new TInput(T.Dpi(220)); search.Box.Text = "";
+            tools.Controls.Add(grp); tools.Controls.Add(search);
+            try { SendMessage(search.Box.Handle, 0x1501, (IntPtr)1, I18n.T("이름으로 찾기")); } catch { }
+            list.Sortable = true;
+            void Fill()
+            {
+                var ps = Monitor.Processes; var st = Monitor.Status;
+                if (ps == null || st == null) return;
+                string q = search.Box.Text.Trim();
+                var rows = new List<TRow>();
+                long total = Math.Max(1, st.Total);
+                if (_group)
+                {
+                    foreach (var g in ps.GroupBy(p => p.Name, StringComparer.OrdinalIgnoreCase).Select(g => new Group { Name = g.Key, Ps = g.ToList(), Priv = g.Sum(x => x.PrivateWs), Commit = g.Sum(x => x.Commit), Ws = g.Sum(x => x.WorkingSet) }))
+                    {
+                        if (q != "" && g.Name.IndexOf(q, StringComparison.OrdinalIgnoreCase) < 0) continue;
+                        rows.Add(new TRow(g, g.Name, Kit.Size(g.Priv), Kit.Size(g.Commit), Kit.Size(g.Ws), g.Ps.Count > 1 ? I18n.F("{0}개", g.Ps.Count) : g.Ps[0].Pid.ToString(), Pct(g.Priv, total)) { Bar = g.Priv / (double)total }
+                            .K(g.Name, g.Priv, g.Commit, g.Ws, g.Ps.Count, g.Priv));
+                    }
+                }
+                else
+                    foreach (var p in ps)
+                    {
+                        if (q != "" && p.Name.IndexOf(q, StringComparison.OrdinalIgnoreCase) < 0) continue;
+                        rows.Add(new TRow(p, p.Name, Kit.Size(p.PrivateWs), Kit.Size(p.Commit), Kit.Size(p.WorkingSet), p.Pid.ToString(), Pct(p.PrivateWs, total)) { Bar = p.PrivateWs / (double)total }
+                            .K(p.Name, p.PrivateWs, p.Commit, p.WorkingSet, p.Pid, p.PrivateWs));
+                    }
+                if (list.Rows.Count == 0 && !_sorted) { rows.Sort((a, b) => ((long)b.Keys[1]).CompareTo((long)a.Keys[1])); }
+                int top = list.TopItem?.Index ?? 0;
+                list.SetRows(rows);
+                try { if (top > 0 && top < rows.Count) list.TopItem = list.Items[top]; } catch { }
+                status.Text = I18n.F("프로세스 {0}개 · 개인 작업 집합 합계 {1}", ps.Count, Kit.Size(ps.Sum(p => p.PrivateWs)));
+            }
+            list.ColumnClick += (s, e) => _sorted = true;
+            grp.CheckedChanged += (s, e) => { _group = grp.Checked; list.SetRows(new TRow[0]); Fill(); };
+            search.Box.TextChanged += (s, e) => Fill();
+            list.RowMenu = r => ProcMenu(r);
+            list.RowActivated += r => { var p = (r.Tag as PInfo) ?? (r.Tag as Group)?.Ps[0]; if (p?.Path != null) Kit.Reveal(p.Path); };
+            Fill();
+            _live = Fill;
+            return page;
+        }
+        static bool _sorted;
+        [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)] static extern IntPtr SendMessage(IntPtr h, int msg, IntPtr w, string l);
+        static string Pct(long v, long total) => (v * 100.0 / total).ToString(v * 100.0 / total < 10 ? "0.0" : "0") + "%";
+
+        ContextMenuStrip ProcMenu(TRow r)
+        {
+            var ps = r.Tag is Group g ? g.Ps : new List<PInfo> { (PInfo)r.Tag };
+            string name = ps[0].Name;
+            var m = new ContextMenuStrip();
+            m.Items.Add(I18n.T("작업 집합 비우기"), null, (s, e) => { int n = ps.Count(p => Procs.Trim(p.Pid)); Banner(I18n.F("{0}: {1}개 프로세스의 작업 집합을 비웠습니다.", name, n), ("닫기", () => Banner(null), false)); Monitor.Sample(); });
+            m.Items.Add(I18n.T("메모리 우선순위 낮추기"), null, (s, e) => { int n = ps.Count(p => Procs.SetPriority(p.Pid, 1)); Banner(I18n.F("{0}: {1}개 프로세스의 메모리 우선순위를 낮췄습니다.", name, n), ("닫기", () => Banner(null), false)); });
+            m.Items.Add(I18n.T("제한 규칙 만들기…"), null, (s, e) => { _newRuleExe = name + ".exe"; _newRuleMb = (int)Math.Max(64, ps.Max(p => p.PrivateWs) / 1048576 / 64 * 64); ShowPage("limits"); });
+            m.Items.Add(new ToolStripSeparator());
+            m.Items.Add(I18n.T("파일 위치 열기"), null, (s, e) => { var p = ps.FirstOrDefault(x => x.Path != null); if (p != null) Kit.Reveal(p.Path); });
+            m.Items.Add(I18n.T("끝내기"), null, (s, e) =>
+            {
+                if (!Dialogs.Confirm(this, I18n.F("{0} ({1}개 프로세스)를 끝냅니다. 저장하지 않은 내용은 사라집니다.", name, ps.Count), "끝내기", "취소", true)) return;
+                foreach (var p in ps) Procs.Kill(p.Pid);
+                Monitor.Sample();
+            });
+            foreach (ToolStripItem it in m.Items) it.Enabled = Kit.IsAdmin || it.Text == I18n.T("파일 위치 열기") || it.Text == I18n.T("끝내기");
+            return m;
+        }
+
+        // ── 누수 감지 ──
+        Control BuildLeaks()
+        {
+            var t = T.Cur;
+            var list = new TList();
+            list.Col("이름", 220).Col("PID", 80, 1).Col("증가 속도", 120, 1).Col("처음 → 지금", 200, 1).Col("관찰", 90, 1).Col("확신도", 90, 1);
+            var page = ListFrame("누수 감지", "MemNow 가 켜져 있는 동안 10초마다 각 앱의 커밋 메모리를 기록해, 꾸준히 늘기만 하는 앱을 찾습니다 (5분 이상 관찰 · 분당 1 MB 이상 · 직선에 가까운 증가).", list, out var tools, out var status);
+            var spark = new Spark(T.Dpi(420), T.Dpi(46)) { Line = t.Warn, Fit = true, Margin = new Padding(T.Dpi(12), 0, 0, 0) };
+            tools.Controls.Add(spark);
+            void Fill()
+            {
+                var leaks = Procs.Leaks();
+                list.SetRows(leaks.Select(l => new TRow(l, l.Name, l.Pid.ToString(), I18n.F("{0} MB/분", l.MbPerMin.ToString("0.0")), Kit.Size(l.Start) + " → " + Kit.Size(l.Now), I18n.F("{0}분", (int)l.Minutes), (l.R2 * 100).ToString("0") + "%") { Fore = l.MbPerMin > 10 ? t.Danger : t.Warn }
+                    .K(l.Name, l.Pid, l.MbPerMin, l.Now - l.Start, l.Minutes, l.R2)));
+                double w = Procs.WatchedMinutes;
+                status.Text = leaks.Count > 0 ? I18n.F("의심 {0}개 · {1}분째 관찰 중", leaks.Count, (int)w) : w < 5 ? I18n.F("관찰 중… ({0}분 / 최소 5분) — 창을 닫아도 알림 영역에서 계속 기록합니다.", (int)w) : I18n.F("{0}분 동안 꾸준히 늘어나는 앱이 없습니다.", (int)w);
+                var sel = list.SelectedRows.FirstOrDefault()?.Tag as Leak ?? leaks.FirstOrDefault();
+                if (sel != null) { var h = Procs.HistoryOf(sel.Pid); long mx = Math.Max(1, h.Count > 0 ? h.Max(x => x.v) : 1); spark.Values = h.Select(x => x.v / (double)mx).ToList(); } else spark.Values.Clear();
+                spark.Visible = spark.Values.Count > 1; spark.Invalidate();
+            }
+            list.SelectedIndexChanged += (s, e) => Fill();
+            list.RowMenu = r => { var l = (Leak)r.Tag; var p = Monitor.Processes.FirstOrDefault(x => x.Pid == l.Pid); return p == null ? null : ProcMenu(new TRow(p)); };
+            Fill();
+            int tick = 0;
+            _live = () => { if (++tick % 5 == 0) Fill(); };
+            return page;
+        }
+
+        // ── 제한 ──
+        static string _newRuleExe; static int _newRuleMb = 1024;
+        void BuildLimits(FlowLayoutPanel f)
+        {
+            var t = T.Cur;
+            Header(f, "메모리 제한", "앱마다 메모리 상한이나 우선순위를 정합니다. MemNow 가 켜져 있는 동안 새로 실행되는 프로세스에도 자동으로 적용됩니다.");
+            var add = new TCard("새 규칙");
+            var exe = new TInput(T.Dpi(240)); exe.Box.Text = _newRuleExe ?? "";
+            var mode = new TCombo(T.Dpi(260), I18n.T("작업 집합 상한 (부드럽게)"), I18n.T("커밋 하드 상한 (엄격)"), I18n.T("메모리 우선순위 낮춤"));
+            mode.SelectedIndex = 0;
+            var mb = new TNumber(64, 262144, 110) { Increment = 64 }; mb.Value = _newRuleMb;
+            var ok = new TButton("추가", BtnKind.Primary, "");
+            Row(add, "실행 파일", exe);
+            Row(add, "방식", mode);
+            Row(add, "상한 (MB)", mb);
+            var hint = Sub("");
+            void Hint() { hint.Text = I18n.T(mode.SelectedIndex == 0 ? "넘는 부분은 디스크 · 대기 목록으로 밀려납니다. 앱은 계속 동작하지만 느려질 수 있습니다." : mode.SelectedIndex == 1 ? "넘으면 그 앱의 메모리 할당이 실패합니다. 앱이 오류를 내거나 꺼질 수 있으니 조심해서 쓰세요." : "메모리가 모자랄 때 이 앱의 메모리부터 밀려납니다. 상한은 쓰지 않습니다."); mb.Enabled = mode.SelectedIndex != 2; }
+            mode.SelectedIndexChanged += (s, e) => Hint(); Hint();
+            Full(add, hint); Full(add, ok);
+            ok.Click += (s, e) =>
+            {
+                string x = exe.Box.Text.Trim();
+                if (x == "") { Dialogs.Info(this, "실행 파일 이름을 적으세요 (예: chrome.exe)."); return; }
+                if (!x.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) x += ".exe";
+                Procs.Rules.RemoveAll(r => string.Equals(r.Exe, x, StringComparison.OrdinalIgnoreCase));
+                Procs.Rules.Add(new Rule { Exe = x, Mode = new[] { "ws", "hard", "low" }[mode.SelectedIndex], Mb = (int)mb.Value });
+                Procs.SaveRules(); _newRuleExe = null;
+                Monitor.Sample(); RefreshPage();
+            };
+            add.Enabled = Kit.IsAdmin;
+            f.Controls.Add(add);
+            var cur = new TCard("규칙", Procs.Rules.Count == 0 ? I18n.T("아직 규칙이 없습니다. 프로세스 페이지에서 오른쪽 클릭 → '제한 규칙 만들기' 로도 만들 수 있습니다.") : null);
+            foreach (var r in Procs.Rules.ToList())
+            {
+                string desc = r.Mode == "hard" ? I18n.F("커밋 하드 상한 {0} MB", r.Mb) : r.Mode == "low" ? I18n.T("메모리 우선순위 낮춤") : I18n.F("작업 집합 상한 {0} MB", r.Mb);
+                var del = new TButton("삭제", BtnKind.Normal, "");
+                var rr = r;
+                del.Click += (s, e) => { Procs.Rules.Remove(rr); Procs.SaveRules(); RefreshPage(); };
+                var row = L.Row(new Label { Text = r.Exe, AutoSize = true, Font = t.Bold, ForeColor = t.Text, BackColor = Color.Transparent, Margin = new Padding(0, T.Dpi(8), T.Dpi(12), 0) }, L.Text(desc, true), del);
+                Full(cur, row);
+            }
+            Full(cur, Sub("규칙은 다음에 프로세스가 실행될 때도 적용됩니다. 이미 걸린 하드 상한은 그 프로세스가 끝날 때까지 유지됩니다."));
+            f.Controls.Add(cur);
+        }
+
+        // ── 설정 ──
+        void BuildMore(FlowLayoutPanel f)
+        {
+            var c = new TCard("알림 영역", "자동 정리 프리셋 · 제한 규칙은 MemNow 가 켜져 있을 때만 동작합니다");
+            var tr = new TCheck("창을 닫으면 알림 영역에서 계속 실행 (프리셋 · 규칙이 있을 때)") { Checked = TrayOn };
+            tr.CheckedChanged += (s, e) => Kit.Set("tray", tr.Checked);
+            Full(c, tr);
+            Full(c, Sub("MemNow 는 Windows 시작 시 자동으로 실행되지 않습니다. 필요할 때 켜 두세요."));
+            f.Controls.Add(c);
+        }
+
+        // DevShot 용 예시
+        public static void Demo()
+        {
+            Procs.DryRun = true;
+            _ram = new RamInfo { Slots = 4, MaxCapacity = 128L << 30 };
+            _ram.Modules.Add(new RamModule { Slot = "DIMM_A2", Bank = "BANK 1", Maker = "SK hynix", Part = "HMCG88AGBUA081N", Capacity = 16L << 30, Speed = 5600, Configured = 4800, VoltageMv = 1100, Type = "DDR5", Form = "DIMM" });
+            _ram.Modules.Add(new RamModule { Slot = "DIMM_B2", Bank = "BANK 3", Maker = "SK hynix", Part = "HMCG88AGBUA081N", Capacity = 16L << 30, Speed = 5600, Configured = 4800, VoltageMv = 1100, Type = "DDR5", Form = "DIMM" });
+            _ram.Modules.Add(new RamModule { Empty = true, Slot = "(빈 슬롯)" }); _ram.Modules.Add(new RamModule { Empty = true, Slot = "(빈 슬롯)" });
+            Monitor.Sample();
+            var s = Monitor.Status; if (s.Standby < 0) { s.Standby = s.Available * 6 / 10; s.Free = s.Available - s.Standby; s.Modified = 300L << 20; s.Compressed = 420L << 20; }
+            var rnd = new Random(3);
+            lock (Procs.SysHist) { Procs.SysHist.Clear(); double v = 0.55; for (int i = 0; i < 300; i++) { v = Math.Max(0.3, Math.Min(0.9, v + (rnd.NextDouble() - 0.48) * 0.02)); Procs.SysHist.Add((DateTime.Now.AddSeconds(-600 + i * 2), (long)(v * s.Total), 0)); } }
+            Procs.Seed(91234, "ExampleApp", 420L << 20, 6.5, 18); Procs.Seed(91235, "browser-helper", 180L << 20, 1.6, 25);
+            if (Procs.Rules.Count == 0) { Procs.Rules.Add(new Rule { Exe = "chrome.exe", Mode = "ws", Mb = 4096 }); Procs.Rules.Add(new Rule { Exe = "Discord.exe", Mode = "low", Mb = 0 }); }
+        }
+    }
+}
