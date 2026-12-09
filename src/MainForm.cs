@@ -86,7 +86,7 @@ namespace MemNow
             Presets.Cleaned += OnAutoClean;
             Alerts.Fired += OnAlert;
             FormClosed += (s, e) => { Monitor.Updated -= OnSample; Presets.Cleaned -= OnAutoClean; Alerts.Fired -= OnAlert; };
-            if (!Kit.IsAdmin) Shown += (s, e) => Banner("관리자 권한이 없어 대기 메모리 · 정리 · 제한 기능이 꺼져 있습니다.", ("닫기", () => Banner(null), false));
+            if (!Kit.IsAdmin && !DevShot.On) Shown += (s, e) => Banner("관리자 권한이 없어 대기 메모리 · 정리 · 제한 기능이 꺼져 있습니다.", ("닫기", () => Banner(null), false));
             SetupTray();
         }
 
