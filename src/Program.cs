@@ -45,6 +45,7 @@ namespace MemNow
                     case "leaks": return Leaks(a);
                     case "limit": return Limit(a);
                     case "trim": return Trim(a);
+                    case "alert": return AlertCmd(a);
                     case "version": Cli.Out("MemNow " + Kit.Version); return 0;
                     case "help": case "-h": case "--help": case "/?": Help(); return 0;
                     default: Cli.Err(I18n.F("알 수 없는 명령: {0}", cmd)); Help(); return 2;
@@ -66,8 +67,32 @@ namespace MemNow
                 ("clean [--light|--standby|--all]", "정리 (관리자): 가볍게 · 대기 메모리 · 모두 (기본 --standby)"),
                 ("trim <이름|PID>", "그 앱의 작업 집합 비우기"),
                 ("leaks [--watch 300]", "지정한 초 동안 지켜보고 꾸준히 느는 앱 찾기"),
-                ("limit list | add <exe> <MB> [--hard|--low] | remove <exe>", "제한 규칙 (MemNow 창이 켜져 있을 때 적용)") })
+                ("limit list | add <exe> <MB> [--hard|--low] | remove <exe>", "제한 규칙 (MemNow 창이 켜져 있을 때 적용)"),
+                ("alert status|on|off|<80-95>|check", "메모리 경고 (MemNow 가 켜져 있을 때 알림). check: 지금 기준을 넘는지 확인") })
             { Cli.Out("  " + u); Cli.Out("      " + I18n.T(d)); }
+        }
+
+        /// <summary>메모리 경고 설정. status 는 종료 코드 0 = 켜짐, 1 = 꺼짐. check 는 지금 기준을 넘으면 1</summary>
+        static int AlertCmd(List<string> a)
+        {
+            string sub = a.Count > 0 ? a[0].ToLowerInvariant() : "status";
+            if (sub == "on" || sub == "off") Alerts.On = sub == "on";
+            else if (int.TryParse(sub.TrimEnd('%'), out var pc))
+            {
+                if (pc < 50 || pc > 99) { Cli.Err(I18n.T("기준은 50 ~ 99 (%) 사이로 주세요.")); return 2; }
+                Alerts.Percent = pc; Alerts.On = true;
+            }
+            else if (sub == "check")
+            {
+                var ps = Procs.Snapshot(); var s = Mem.Status();
+                string msg = null; Alerts.Fired += m => msg = m;
+                Alerts.Tick(s, ps);
+                Cli.Out(msg ?? I18n.F("기준({0}%) 아래입니다 — 지금 {1}%", Alerts.Percent, (int)Math.Round(s.UsedRatio * 100)));
+                return msg != null ? 1 : 0;
+            }
+            else if (sub != "status") { Cli.Err(I18n.F("알 수 없는 명령: {0}", a[0])); return 2; }
+            Cli.Out(I18n.F("메모리 경고: {0} (기준 {1}%)", Alerts.On ? I18n.T("켜짐") : I18n.T("꺼짐"), Alerts.Percent));
+            return Alerts.On ? 0 : 1;
         }
 
         static int Status()

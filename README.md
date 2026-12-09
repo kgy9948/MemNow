@@ -13,6 +13,7 @@
 - 제한 규칙: 작업 집합 상한(부드럽게) · 커밋 하드 상한(Job Object) · 메모리 우선순위 낮춤 — 새로 뜨는 프로세스에도 자동 적용
 - 정리: 가볍게 · 대기 메모리 비우기 · 모두 정리(작업 집합 · 수정된 메모리 · 대기 · 같은 페이지 합치기)
 - 자동 정리 프리셋: 끔 · 최적(기본) · 효율 · 극한 — 창을 닫아도 알림 영역에서 계속
+- 메모리 경고: 사용률이 기준(80 ~ 95%)을 넘거나 커밋이 한도의 90% 에 가까우면 가장 많이 쓰는 앱과 함께 알림 (관리자 권한 필요 없음)
 - 심플 다크 / 심플 라이트(시스템 따름), 한국어 / English, 자체 자동 업데이트
 
 ## CLI
@@ -24,6 +25,7 @@ memnow clean [--light|--standby|--all]      (관리자)
 memnow trim <이름|PID>
 memnow leaks [--watch 300]
 memnow limit list | add <exe> <MB> [--hard|--low] | remove <exe>
+memnow alert status|on|off|90|check
 공통: --json  -q  -y
 ```
 
@@ -43,6 +45,6 @@ memnow limit list | add <exe> <MB> [--hard|--low] | remove <exe>
 공용 코드 `src\Kit` 는 NowKit(NAMU.LABS 공용 UI · 업데이트 · CLI)에서 옵니다.
 
 ## English
-MemNow shows where your RAM goes (in use, modified, standby, free, compressed, commit), reads your RAM modules (slot, size, type, rated vs. actual speed, maker, part number, empty slots), lists processes by private working set like Task Manager, flags apps whose memory keeps growing, applies per-app caps or memory priority, and cleans standby/modified memory and working sets manually or with presets. Windows 10/11, ~0.3 MB.
+MemNow shows where your RAM goes (in use, modified, standby, free, compressed, commit), reads your RAM modules (slot, size, type, rated vs. actual speed, maker, part number, empty slots), lists processes by private working set like Task Manager, flags apps whose memory keeps growing, applies per-app caps or memory priority, cleans standby/modified memory and working sets manually or with presets, and warns when RAM or commit runs high. Windows 10/11, ~0.3 MB.
 
 MIT License · NAMU.LABS

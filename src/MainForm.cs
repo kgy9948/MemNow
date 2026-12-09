@@ -84,7 +84,8 @@ namespace MemNow
             AddSettingsPage();
             Monitor.Updated += OnSample;
             Presets.Cleaned += OnAutoClean;
-            FormClosed += (s, e) => { Monitor.Updated -= OnSample; Presets.Cleaned -= OnAutoClean; };
+            Alerts.Fired += OnAlert;
+            FormClosed += (s, e) => { Monitor.Updated -= OnSample; Presets.Cleaned -= OnAutoClean; Alerts.Fired -= OnAlert; };
             if (!Kit.IsAdmin) Shown += (s, e) => Banner("관리자 권한이 없어 대기 메모리 · 정리 · 제한 기능이 꺼져 있습니다.", ("닫기", () => Banner(null), false));
             SetupTray();
         }
@@ -107,8 +108,8 @@ namespace MemNow
         protected override void OnFormClosing(FormClosingEventArgs e)
         {
             // 프리셋 · 제한이 켜져 있으면 창을 닫아도 알림 영역에서 계속 (설정으로 끔)
-            bool busy = Presets.Current != "off" || Procs.Rules.Count > 0;
-            if (!_exit && e.CloseReason == CloseReason.UserClosing && TrayOn && busy && Kit.IsAdmin)
+            bool busy = Kit.IsAdmin && (Presets.Current != "off" || Procs.Rules.Count > 0) || Alerts.On;
+            if (!_exit && e.CloseReason == CloseReason.UserClosing && TrayOn && busy)
             {
                 e.Cancel = true; Hide();
                 _tray.Icon = Icon; _tray.Visible = true;
@@ -118,6 +119,27 @@ namespace MemNow
         }
 
         void OnAutoClean(Mem.CleanResult r) { }
+
+        /// <summary>메모리 경고: 창이 보이면 배너, 알림 영역에 있으면 풍선 알림</summary>
+        void OnAlert(string msg)
+        {
+            try
+            {
+                BeginInvoke(new Action(() =>
+                {
+                    if (IsDisposed) return;
+                    if (Visible && WindowState != FormWindowState.Minimized)
+                        Banner(msg.Replace("\n", "   ·   "), ("프로세스 보기", () => { Banner(null); ShowPage("procs"); }, true), ("닫기", () => Banner(null), false));
+                    else
+                    {
+                        bool was = _tray.Visible; _tray.Icon = Icon; _tray.Visible = true;
+                        _tray.ShowBalloonTip(8000, I18n.T("메모리 경고"), msg, ToolTipIcon.Warning);
+                        if (!was) { var tm = new Timer { Interval = 12000 }; tm.Tick += (s, e) => { tm.Dispose(); if (Visible) _tray.Visible = false; }; tm.Start(); }
+                    }
+                }));
+            }
+            catch { }
+        }
 
         // ── 표본이 들어올 때마다 보이는 페이지만 갱신 ──
         Action _live;
@@ -415,10 +437,19 @@ namespace MemNow
         // ── 설정 ──
         void BuildMore(FlowLayoutPanel f)
         {
-            var c = new TCard("알림 영역", "자동 정리 프리셋 · 제한 규칙은 MemNow 가 켜져 있을 때만 동작합니다");
-            var tr = new TCheck("창을 닫으면 알림 영역에서 계속 실행 (프리셋 · 규칙이 있을 때)") { Checked = TrayOn };
+            var c = new TCard("알림 영역", "자동 정리 프리셋 · 제한 규칙 · 메모리 경고는 MemNow 가 켜져 있을 때만 동작합니다");
+            var tr = new TCheck("창을 닫으면 알림 영역에서 계속 실행 (프리셋 · 규칙 · 경고가 켜져 있을 때)") { Checked = TrayOn };
             tr.CheckedChanged += (s, e) => Kit.Set("tray", tr.Checked);
             Full(c, tr);
+            var al = new TCheck("메모리 경고 — 사용률이 기준을 넘거나 커밋이 한도에 가까우면 알림") { Checked = Alerts.On };
+            var opts = Alerts.Choices.Contains(Alerts.Percent) ? Alerts.Choices : Alerts.Choices.Concat(new[] { Alerts.Percent }).OrderBy(x => x).ToArray();   // CLI 로 정한 값도 보이게
+            var pc = new TCombo(110, opts.Select(x => (object)(x + "%")).ToArray());
+            pc.SelectedIndex = Math.Max(0, Array.IndexOf(opts, Alerts.Percent));
+            pc.Enabled = al.Checked;
+            al.CheckedChanged += (s, e) => { Alerts.On = al.Checked; pc.Enabled = al.Checked; };
+            pc.SelectedIndexChanged += (s, e) => Alerts.Percent = opts[pc.SelectedIndex];
+            Full(c, al);
+            Full(c, L.Row(L.Text(I18n.T("기준"), false), pc));
             Full(c, Sub("MemNow 는 Windows 시작 시 자동으로 실행되지 않습니다. 필요할 때 켜 두세요."));
             f.Controls.Add(c);
         }

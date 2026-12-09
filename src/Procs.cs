@@ -301,6 +301,51 @@ namespace MemNow
     }
 
     /// <summary>백그라운드 표본 수집 (2초마다): 상태 · 프로세스 · 기록 · 규칙 · 프리셋</summary>
+    /// <summary>메모리 경고: RAM 사용률이 기준을 넘거나 커밋이 한도에 가까우면 한 번 알림 (내려갔다 다시 넘어야 또 알림, 최소 10분 간격)</summary>
+    public static class Alerts
+    {
+        public static bool On { get => Kit.GetBool("alert.on", true); set => Kit.Set("alert.on", value); }
+        public static int Percent { get => (int)Kit.GetNum("alert.percent", 90); set => Kit.Set("alert.percent", value); }
+        public static readonly int[] Choices = { 80, 85, 90, 95 };
+        public static event Action<string> Fired;
+        static bool _ramArmed = true, _commitArmed = true;
+        static DateTime _last = DateTime.MinValue;
+
+        /// <summary>앱 이름별 개인 작업 집합 합 → 가장 큰 앱</summary>
+        public static (string name, long size) Top(List<PInfo> ps)
+        {
+            var g = ps.Where(p => p.Pid > 4 && !string.IsNullOrEmpty(p.Name)).GroupBy(p => p.Name, StringComparer.OrdinalIgnoreCase).Select(x => (x.Key, x.Sum(p => p.PrivateWs))).OrderByDescending(x => x.Item2).FirstOrDefault();
+            return g;
+        }
+
+        public static void Tick(MemStatus st, List<PInfo> ps)
+        {
+            if (!On || st.Total <= 0) return;
+            int used = (int)Math.Round(st.UsedRatio * 100);
+            int commit = st.CommitLimit > 0 ? (int)Math.Round(st.CommitTotal * 100.0 / st.CommitLimit) : 0;
+            if (used < Percent - 5) _ramArmed = true;
+            if (commit < 85) _commitArmed = true;
+            if ((DateTime.Now - _last).TotalMinutes < 10) return;
+            string msg = null;
+            var top = Top(ps);
+            string who = top.name != null ? I18n.F("가장 많이 쓰는 앱: {0} ({1})", top.name, Kit.Size(top.size)) : "";
+            if (_commitArmed && commit >= 90)
+            {
+                _commitArmed = false;
+                msg = I18n.F("커밋이 한도의 {0}% 입니다 — 곧 '메모리 부족' 오류가 날 수 있습니다.", commit) + "\n" + who;
+            }
+            else if (_ramArmed && used >= Percent)
+            {
+                _ramArmed = false;
+                msg = I18n.F("메모리 {0}% 사용 중 ({1} / {2})", used, Kit.Size(st.Total - st.Available), Kit.Size(st.Total)) + "\n" + who;
+            }
+            if (msg == null) return;
+            _last = DateTime.Now;
+            Kit.Log("경고: " + msg.Replace("\n", " · "));
+            Fired?.Invoke(msg);
+        }
+    }
+
     public static class Monitor
     {
         public static MemStatus Status;
@@ -325,6 +370,7 @@ namespace MemNow
                 Procs.Record(ps, st);
                 Procs.ApplyRules(ps);
                 Presets.Tick(st, ps);
+                Alerts.Tick(st, ps);
                 Updated?.Invoke();
             }
             catch (Exception ex) { Kit.Log("표본 실패: " + ex.Message); }
