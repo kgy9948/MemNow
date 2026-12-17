@@ -82,28 +82,57 @@ namespace MemNow
             AddPage("limits", "제한", "", BuildLimits);
             ExtraSettings = BuildMore;
             AddSettingsPage();
+            AddPage("labs", "실험실", "", BuildLabs);
             Monitor.Updated += OnSample;
             Presets.Cleaned += OnAutoClean;
             Alerts.Fired += OnAlert;
-            FormClosed += (s, e) => { Monitor.Updated -= OnSample; Presets.Cleaned -= OnAutoClean; Alerts.Fired -= OnAlert; };
+            Labs.Notice += OnLabNotice;
+            FormClosed += (s, e) => { Monitor.Updated -= OnSample; Presets.Cleaned -= OnAutoClean; Alerts.Fired -= OnAlert; Labs.Notice -= OnLabNotice; };
             if (!Kit.IsAdmin && !DevShot.On) Shown += (s, e) => Banner("관리자 권한이 없어 대기 메모리 · 정리 · 제한 기능이 꺼져 있습니다.", ("닫기", () => Banner(null), false));
             SetupTray();
         }
 
         static bool TrayOn => Kit.GetBool("tray", true);
+        /// <summary>알림 영역에 사용률(%) 아이콘을 늘 표시</summary>
+        static bool TrayPercent { get => Kit.GetBool("tray.percent", true); set => Kit.Set("tray.percent", value); }
+        static Timer _trayTimer;
+        static int _trayPct = -1;
+        static void UpdateTray()
+        {
+            if (_tray == null) return;
+            var s = Monitor.Status;
+            if (TrayPercent && s != null && s.Total > 0)
+            {
+                int pct = (int)Math.Round(s.UsedRatio * 100);
+                if (pct != _trayPct) { _trayPct = pct; try { _tray.Icon = TrayGlyph.Make(pct, Kit.Meta.Brand); } catch (Exception ex) { Kit.Log("알림 영역 아이콘 실패: " + ex.Message); } }
+                string tip = "MemNow · " + I18n.F("메모리 {0}% ({1} / {2})", pct, Kit.Size(s.InUse), Kit.Size(s.Total));
+                _tray.Text = tip.Length > 63 ? tip.Substring(0, 63) : tip;
+                if (!_tray.Visible) _tray.Visible = true;
+            }
+            else if (_trayPct != -1)
+            {
+                _trayPct = -1; _tray.Text = "MemNow";
+                var f = Application.OpenForms.OfType<MainForm>().FirstOrDefault();
+                if (f != null) { _tray.Icon = f.Icon; if (f.Visible) _tray.Visible = false; }
+            }
+        }
         void SetupTray()
         {
             if (_tray != null) return;
             _tray = new NotifyIcon { Icon = Icon, Text = "MemNow", Visible = false };
+            Application.ApplicationExit += (s, e) => { try { _tray.Visible = false; _tray.Dispose(); } catch { } };
+            _trayTimer = new Timer { Interval = 2000 };
+            _trayTimer.Tick += (s, e) => UpdateTray();
+            if (!DevShot.On) { _trayTimer.Start(); UpdateTray(); }
             var m = new ContextMenuStrip { Renderer = new TMenuRenderer() };
             m.Items.Add(I18n.T("열기"), null, (s, e) => ShowMain());
-            m.Items.Add(I18n.T("지금 정리"), null, (s, e) => Task.Run(() => Mem.Clean(true, true, true, false, false, false)));
+            m.Items.Add(I18n.T("지금 정리"), null, (s, e) => Task.Run(() => Mem.Clean(true, true, true, false, false, false, "알림 영역")));
             m.Items.Add(new ToolStripSeparator());
             m.Items.Add(I18n.T("끝내기"), null, (s, e) => { _exit = true; _tray.Visible = false; foreach (Form f in Application.OpenForms.Cast<Form>().ToList()) f.Close(); });
             _tray.ContextMenuStrip = m;
             _tray.DoubleClick += (s, e) => ShowMain();
         }
-        static void ShowMain() { var f = Application.OpenForms.OfType<MainForm>().FirstOrDefault(); if (f == null) return; f.Show(); f.WindowState = FormWindowState.Normal; f.Activate(); _tray.Visible = false; }
+        static void ShowMain() { var f = Application.OpenForms.OfType<MainForm>().FirstOrDefault(); if (f == null) return; f.Show(); f.WindowState = FormWindowState.Normal; f.Activate(); _tray.Visible = TrayPercent; }
 
         protected override void OnFormClosing(FormClosingEventArgs e)
         {
@@ -112,7 +141,8 @@ namespace MemNow
             if (!_exit && e.CloseReason == CloseReason.UserClosing && TrayOn && busy)
             {
                 e.Cancel = true; Hide();
-                _tray.Icon = Icon; _tray.Visible = true;
+                if (!TrayPercent) _tray.Icon = Icon;
+                _tray.Visible = true;
                 if (!Kit.GetBool("tray.told", false)) { Kit.Set("tray.told", true); _tray.ShowBalloonTip(4000, "MemNow", I18n.T("알림 영역에서 자동 정리 · 제한을 계속합니다. 끝내려면 아이콘을 오른쪽 클릭하세요."), ToolTipIcon.Info); }
             }
             base.OnFormClosing(e);
@@ -121,7 +151,9 @@ namespace MemNow
         void OnAutoClean(Mem.CleanResult r) { }
 
         /// <summary>메모리 경고: 창이 보이면 배너, 알림 영역에 있으면 풍선 알림</summary>
-        void OnAlert(string msg)
+        void OnAlert(string msg) => Notify(msg, "메모리 경고");
+        void OnLabNotice(string msg) => Notify(msg, "MemNow 실험실");
+        void Notify(string msg, string title)
         {
             try
             {
@@ -132,9 +164,9 @@ namespace MemNow
                         Banner(msg.Replace("\n", "   ·   "), ("프로세스 보기", () => { Banner(null); ShowPage("procs"); }, true), ("닫기", () => Banner(null), false));
                     else
                     {
-                        bool was = _tray.Visible; _tray.Icon = Icon; _tray.Visible = true;
-                        _tray.ShowBalloonTip(8000, I18n.T("메모리 경고"), msg, ToolTipIcon.Warning);
-                        if (!was) { var tm = new Timer { Interval = 12000 }; tm.Tick += (s, e) => { tm.Dispose(); if (Visible) _tray.Visible = false; }; tm.Start(); }
+                        bool was = _tray.Visible; if (!TrayPercent) _tray.Icon = Icon; _tray.Visible = true;
+                        _tray.ShowBalloonTip(8000, I18n.T(title), msg, ToolTipIcon.Warning);
+                        if (!was) { var tm = new Timer { Interval = 12000 }; tm.Tick += (s, e) => { tm.Dispose(); if (Visible && !TrayPercent) _tray.Visible = false; }; tm.Start(); }
                     }
                 }));
             }
@@ -159,9 +191,11 @@ namespace MemNow
             var card = new TCard("사용량");
             var big = new Label { AutoSize = true, Font = t.Huge, ForeColor = t.Text, BackColor = Color.Transparent, Margin = new Padding(0, 0, 0, T.Dpi(2)) };
             var sub = L.Text("", true);
+            var fc = L.Text("", true, 640); fc.ForeColor = t.Warn;
+            bool fcOn = Labs.On(Labs.Forecast);
             var bar = new StackBar(w);
             var spark = new Spark(w, T.Dpi(90)) { Margin = new Padding(0, T.Dpi(8), 0, 0) };
-            Full(card, big); Full(card, sub); Full(card, bar); Full(card, spark);
+            Full(card, big); Full(card, sub); if (fcOn) Full(card, fc); Full(card, bar); Full(card, spark);
             f.Controls.Add(card);
 
             var clean = new TCard("정리", Kit.IsAdmin ? "쓰지 않는 메모리를 비워 사용 가능 메모리를 늘립니다" : "관리자 권한이 필요합니다");
@@ -174,7 +208,7 @@ namespace MemNow
             {
                 foreach (var x in new[] { b1, b2, b3 }) x.Enabled = false;
                 res.Text = I18n.T("정리 중…");
-                var r = await Task.Run(() => Mem.Clean(ws, mod, sb, low, comb, ws));
+                var r = await Task.Run(() => Mem.Clean(ws, mod, sb, low, comb, ws, "수동"));
                 if (res.IsDisposed) return;
                 res.Text = r.Done.Length == 0 ? I18n.T("정리하지 못했습니다 (권한 확인)") : I18n.F("{0} 확보 · {1}", Kit.Size(r.Freed), string.Join(" · ", r.Done.Select(I18n.T)));
                 foreach (var x in new[] { b1, b2, b3 }) x.Enabled = true;
@@ -206,6 +240,39 @@ namespace MemNow
             Full(det, grid);
             f.Controls.Add(det);
 
+            // 페이지 파일 (가상 메모리)
+            var pfs = PageFiles.Read();
+            var pf = new TCard("페이지 파일", "RAM 이 모자랄 때 디스크에 옮겨 두는 곳. 커밋 한도 = RAM + 페이지 파일");
+            if (pfs.Count == 0) { var w0 = L.Text(I18n.T("페이지 파일이 없습니다. 커밋 한도가 RAM 크기에 묶여 RAM 이 남아 있어도 '메모리 부족' 오류가 날 수 있습니다."), false, 620); w0.ForeColor = t.Warn; Full(pf, w0); }
+            foreach (var x in pfs)
+            {
+                var v = L.Text(I18n.F("{0} 사용 / 크기 {1} · 최고 {2}", Kit.Size(x.InUse), Kit.Size(x.Size), Kit.Size(x.Peak)));
+                if (x.Size > 0 && x.InUse >= x.Size * 0.9) v.ForeColor = t.Warn;
+                Row(pf, x.Path == "" ? "?" : x.Path, v);
+            }
+            if (pfs.Count > 0 && pfs.Any(x => x.Size > 0 && x.Peak >= x.Size * 0.95)) Full(pf, Sub("페이지 파일이 거의 가득 찬 적이 있습니다. Windows 가 크기를 관리하게 두거나 크기를 늘리면 '메모리 부족' 오류를 줄일 수 있습니다."));
+            f.Controls.Add(pf);
+
+            // 정리 기록
+            var hc = new TCard("정리 기록", "수동 · 알림 영역 · 프리셋 · 명령 줄 · 실험 기능으로 정리한 내역 (최근 500개 보관)");
+            var hsum = L.Text("", false, 620);
+            var hlist = L.Text("", true, 640);
+            var hclear = new TButton("기록 지우기", BtnKind.Normal, "");
+            hclear.Click += (s, e) => { if (Dialogs.Confirm(this, "정리 기록을 모두 지웁니다.", "지우기", "취소", true)) History.Clear(); };
+            Full(hc, hsum); Full(hc, hlist); Full(hc, hclear);
+            f.Controls.Add(hc);
+            int hver = -1;
+            void FillHistory()
+            {
+                hver = History.Version;
+                var all = History.Read(500);
+                var today = all.Where(x => x.Time.Date == DateTime.Today).ToList();
+                hsum.Text = all.Count == 0 ? I18n.T("아직 정리한 기록이 없습니다.") : I18n.F("오늘 {0}번 · {1} 확보  ·  전체 {2}번 · {3} 확보", today.Count, Kit.Size(today.Sum(x => x.Freed)), all.Count, Kit.Size(all.Sum(x => x.Freed)));
+                hlist.Text = string.Join("\n", all.Take(6).Select(x => x.Time.ToString(x.Time.Date == DateTime.Today ? "HH:mm" : "MM-dd HH:mm") + "   " + I18n.T(x.Source) + "   +" + Kit.Size(x.Freed) + "   " + History.DoneText(x.Done)));
+                hlist.Visible = all.Count > 0; hclear.Visible = all.Count > 0;
+            }
+            FillHistory();
+
             void Update()
             {
                 var s = Monitor.Status; if (s == null) return;
@@ -224,6 +291,17 @@ namespace MemNow
                 vals["커널 (페이징 · 비페이징)"].Text = Kit.Size(s.KernelPaged) + " · " + Kit.Size(s.KernelNonpaged);
                 vals["프로세스"].Text = s.Processes.ToString("N0");
                 vals["스레드 · 핸들"].Text = s.Threads.ToString("N0") + " · " + s.Handles.ToString("N0");
+                if (hver != History.Version) FillHistory();
+                if (fcOn)
+                {
+                    var (ram, com) = Labs.Predict(s);
+                    string Mins(double m) => m < 60 ? I18n.F("{0}분", Math.Max(1, (int)m)) : I18n.F("{0}시간", (m / 60).ToString("0.0"));
+                    fc.Text = ram == -2 ? I18n.T("🧪 예측: 기록을 모으는 중입니다…")
+                        : ram >= 0 && (com < 0 || ram <= com) ? I18n.F("🧪 예측: 이 속도면 약 {0} 뒤 RAM 이 가득 찹니다", Mins(ram))
+                        : com >= 0 ? I18n.F("🧪 예측: 이 속도면 약 {0} 뒤 커밋이 한도에 닿습니다 ('메모리 부족' 오류)", Mins(com))
+                        : I18n.T("🧪 예측: 최근 5분 동안 메모리가 꾸준히 늘지 않았습니다");
+                    fc.ForeColor = (ram >= 0 && ram < 30) || (com >= 0 && com < 30) ? t.Danger : t.SubText;
+                }
             }
             Update();
             _live = Update;
@@ -296,7 +374,9 @@ namespace MemNow
             var page = ListFrame("프로세스", "메모리 = 작업 관리자와 같은 '개인 작업 집합'. 커밋 = 그 앱이 예약한 전체 메모리. 오른쪽 클릭으로 정리 · 제한 · 끝내기.", list, out var tools, out var status);
             var grp = new TCheck("앱별로 묶기") { Checked = _group };
             var search = new TInput(T.Dpi(220)); search.Box.Text = "";
-            tools.Controls.Add(grp); tools.Controls.Add(search);
+            var csv = new TButton("CSV 로 저장", BtnKind.Normal, "") { Margin = new Padding(T.Dpi(12), 0, 0, 0) };
+            csv.Click += (s, e) => SaveCsv();
+            tools.Controls.Add(grp); tools.Controls.Add(search); tools.Controls.Add(csv);
             try { SendMessage(search.Box.Handle, 0x1501, (IntPtr)1, I18n.T("이름으로 찾기")); } catch { }
             list.Sortable = true;
             void Fill()
@@ -338,6 +418,23 @@ namespace MemNow
             return page;
         }
         static bool _sorted;
+
+        void SaveCsv()
+        {
+            var ps = Monitor.Processes;
+            if (ps == null || ps.Count == 0) return;
+            using (var d = new SaveFileDialog { Filter = "CSV (*.csv)|*.csv", FileName = "MemNow-" + DateTime.Now.ToString("yyyyMMdd-HHmm") + ".csv", Title = I18n.T("프로세스 목록 저장") })
+            {
+                if (d.ShowDialog(this) != DialogResult.OK) return;
+                try
+                {
+                    int n = Export.Csv(d.FileName, ps.ToList());
+                    string file = d.FileName;
+                    Banner(I18n.F("프로세스 {0}개를 저장했습니다: {1}", n, Path.GetFileName(file)), ("폴더 열기", () => { Kit.Reveal(file); Banner(null); }, false), ("닫기", () => Banner(null), false));
+                }
+                catch (Exception ex) { Dialogs.Error(this, I18n.T("저장하지 못했습니다: ") + ex.Message); }
+            }
+        }
         [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)] static extern IntPtr SendMessage(IntPtr h, int msg, IntPtr w, string l);
         static string Pct(long v, long total) => (v * 100.0 / total).ToString(v * 100.0 / total < 10 ? "0.0" : "0") + "%";
 
@@ -358,6 +455,12 @@ namespace MemNow
                 Monitor.Sample();
             });
             foreach (ToolStripItem it in m.Items) it.Enabled = Kit.IsAdmin || it.Text == I18n.T("파일 위치 열기") || it.Text == I18n.T("끝내기");
+            bool excluded = Exclusions.Set().Contains(name);
+            m.Items.Insert(3, new ToolStripMenuItem(I18n.T(excluded ? "자동 정리 제외 풀기" : "자동 정리에서 제외"), null, (s, e) =>
+            {
+                if (excluded) Exclusions.Remove(name); else Exclusions.Add(name);
+                Banner(I18n.F(excluded ? "{0}: 다시 자동 정리 대상입니다." : "{0}: 자동 정리 프리셋 · 실험 기능이 이 앱을 건드리지 않습니다.", name), ("닫기", () => Banner(null), false));
+            }));
             return m;
         }
 
@@ -432,6 +535,24 @@ namespace MemNow
             }
             Full(cur, Sub("규칙은 다음에 프로세스가 실행될 때도 적용됩니다. 이미 걸린 하드 상한은 그 프로세스가 끝날 때까지 유지됩니다."));
             f.Controls.Add(cur);
+
+            // 자동 정리 제외 앱
+            var exl = Exclusions.List;
+            var exc = new TCard("자동 정리 제외", "여기 있는 앱은 자동 정리 프리셋(효율 · 극한)과 실험 기능이 작업 집합을 비우거나 메모리 우선순위를 낮추지 않습니다 (게임 · 방송 · 음악 앱 등)");
+            var exIn = new TInput(T.Dpi(240)); exIn.Box.Text = "";
+            try { SendMessage(exIn.Box.Handle, 0x1501, (IntPtr)1, I18n.T("예: obs64.exe")); } catch { }
+            var exAdd = new TButton("추가", BtnKind.Primary, "");
+            exAdd.Click += (s, e) => { if (Exclusions.Add(exIn.Box.Text)) RefreshPage(); else if (Exclusions.Norm(exIn.Box.Text) == "") Dialogs.Info(this, "실행 파일 이름을 적으세요 (예: chrome.exe)."); };
+            Full(exc, L.Row(exIn, exAdd));
+            if (exl.Count == 0) Full(exc, Sub("아직 없습니다. 프로세스 페이지에서 오른쪽 클릭 → '자동 정리에서 제외' 로도 넣을 수 있습니다."));
+            foreach (var x in exl)
+            {
+                var del = new TButton("빼기", BtnKind.Normal, "");
+                var xx = x;
+                del.Click += (s, e) => { Exclusions.Remove(xx); RefreshPage(); };
+                Full(exc, L.Row(new Label { Text = x + ".exe", AutoSize = true, Font = t.Bold, ForeColor = t.Text, BackColor = Color.Transparent, Margin = new Padding(0, T.Dpi(8), T.Dpi(12), 0) }, del));
+            }
+            f.Controls.Add(exc);
         }
 
         // ── 설정 ──
@@ -441,6 +562,9 @@ namespace MemNow
             var tr = new TCheck("창을 닫으면 알림 영역에서 계속 실행 (프리셋 · 규칙 · 경고가 켜져 있을 때)") { Checked = TrayOn };
             tr.CheckedChanged += (s, e) => Kit.Set("tray", tr.Checked);
             Full(c, tr);
+            var tp = new TCheck("알림 영역 아이콘에 메모리 사용률(%) 표시 — 창이 열려 있어도 늘 보임 (80% 주황 · 90% 빨강)") { Checked = TrayPercent };
+            tp.CheckedChanged += (s, e) => { TrayPercent = tp.Checked; UpdateTray(); };
+            Full(c, tp);
             var al = new TCheck("메모리 경고 — 사용률이 기준을 넘거나 커밋이 한도에 가까우면 알림") { Checked = Alerts.On };
             var opts = Alerts.Choices.Contains(Alerts.Percent) ? Alerts.Choices : Alerts.Choices.Concat(new[] { Alerts.Percent }).OrderBy(x => x).ToArray();   // CLI 로 정한 값도 보이게
             var pc = new TCombo(110, opts.Select(x => (object)(x + "%")).ToArray());
@@ -451,6 +575,42 @@ namespace MemNow
             Full(c, al);
             Full(c, L.Row(L.Text(I18n.T("기준"), false), pc));
             Full(c, Sub("MemNow 는 Windows 시작 시 자동으로 실행되지 않습니다. 필요할 때 켜 두세요."));
+            f.Controls.Add(c);
+        }
+
+        // ── 실험실 ──
+        void BuildLabs(FlowLayoutPanel f)
+        {
+            var t = T.Cur;
+            Header(f, "실험실", "아직 다듬는 중인 기능입니다. 모두 기본으로 꺼져 있고, 꺼 두면 MemNow 동작에 아무 영향이 없습니다.");
+            var warn = new TCard("주의");
+            var wl = L.Text(I18n.T("실험 기능은 불안정하거나 예고 없이 바뀌거나 빠질 수 있습니다. 문제가 생기면 끄세요."), false, 640); wl.ForeColor = t.Warn; wl.Font = t.Bold;
+            Full(warn, wl);
+            f.Controls.Add(warn);
+
+            var c = new TCard("실험 기능");
+            void Lab(string key, string name, string desc, bool needAdmin, string confirm = null, Action changed = null)
+            {
+                var ck = new TCheck("🧪 " + I18n.T(name)) { Checked = Labs.On(key) };
+                bool busy = false;
+                ck.CheckedChanged += (s, e) =>
+                {
+                    if (busy) return;
+                    if (ck.Checked && confirm != null && !Dialogs.Confirm(this, confirm, "켜기", "취소", true)) { busy = true; ck.Checked = false; busy = false; return; }
+                    Labs.Set(key, ck.Checked);
+                    changed?.Invoke();
+                };
+                ck.Enabled = !needAdmin || Kit.IsAdmin;
+                Full(c, ck);
+                var d = Sub(I18n.T(desc) + (needAdmin && !Kit.IsAdmin ? "  " + I18n.T("(관리자 권한 필요)") : ""));
+                d.Margin = new Padding(T.Dpi(30), 0, 0, T.Dpi(10));
+                c.Body.Controls.Add(d, 0, c.Body.RowCount++); c.Body.SetColumnSpan(d, 2);
+            }
+            Lab(Labs.IdleClean, "유휴 정리", "5분 넘게 키보드 · 마우스를 쓰지 않으면 수정된 메모리 · 대기 메모리를 비우고 같은 페이지를 합칩니다 (자리를 비울 때마다 한 번). 돌아온 직후 앱이 잠깐 느릴 수 있습니다.", true);
+            Lab(Labs.GameClean, "전체 화면 정리", "게임 등 전체 화면 앱이 앞에 오면 대기 메모리를 한 번 비우고 그 앱의 메모리 우선순위를 보통으로 올립니다. 전체 화면 동안에는 효율 · 극한 프리셋이 앱을 건드리지 않습니다.", true);
+            Lab(Labs.LeakGuard, "누수 앱 자동 조치", "누수 감지 확신도 90% 이상 · 분당 5 MB 이상 느는 앱의 작업 집합을 비우고 메모리 우선순위를 낮춘 뒤 알립니다 (앱마다 한 번, 앞 창 · 제외 앱 빼고).", true,
+                I18n.T("누수가 의심되는 다른 앱의 작업 집합을 MemNow 가 알아서 비우고 메모리 우선순위를 낮춥니다.\n\n그 앱이 느려질 수 있고, 정상적으로 메모리를 늘리는 앱을 잘못 판단할 수도 있습니다. 켤까요?"));
+            Lab(Labs.Forecast, "가득 참 예측", "한눈에 페이지에 최근 5분 추세로 RAM 이 가득 차거나 커밋이 한도에 닿기까지 남은 시간을 보여 줍니다. 추세가 바뀌면 크게 틀릴 수 있습니다.", false);
             f.Controls.Add(c);
         }
 

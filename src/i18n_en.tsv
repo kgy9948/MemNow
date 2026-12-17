@@ -163,3 +163,77 @@ alert status|on|off|<80-95>|check	alert status|on|off|<80-95>|check
 메모리 경고: {0} (기준 {1}%)	Memory alert: {0} (threshold {1}%)
 켜짐	On
 꺼짐	Off
+실험실	Labs
+MemNow 실험실	MemNow Labs
+메모리 {0}% ({1} / {2})	Memory {0}% ({1} / {2})
+페이지 파일	Page file
+RAM 이 모자랄 때 디스크에 옮겨 두는 곳. 커밋 한도 = RAM + 페이지 파일	Where Windows moves memory to disk when RAM runs short. Commit limit = RAM + page file
+페이지 파일이 없습니다. 커밋 한도가 RAM 크기에 묶여 RAM 이 남아 있어도 '메모리 부족' 오류가 날 수 있습니다.	There is no page file. The commit limit is capped at your RAM size, so 'out of memory' errors can happen even with free RAM.
+{0} 사용 / 크기 {1} · 최고 {2}	{0} used / size {1} · peak {2}
+페이지 파일이 거의 가득 찬 적이 있습니다. Windows 가 크기를 관리하게 두거나 크기를 늘리면 '메모리 부족' 오류를 줄일 수 있습니다.	The page file has been almost full. Letting Windows manage its size or making it larger can prevent 'out of memory' errors.
+정리 기록	Cleanup history
+수동 · 알림 영역 · 프리셋 · 명령 줄 · 실험 기능으로 정리한 내역 (최근 500개 보관)	Cleanups done by hand, from the tray, by presets, from the command line or by Labs features (last 500 kept)
+기록 지우기	Clear history
+정리 기록을 모두 지웁니다.	This clears the whole cleanup history.
+지우기	Clear
+아직 정리한 기록이 없습니다.	No cleanups yet.
+오늘 {0}번 · {1} 확보  ·  전체 {2}번 · {3} 확보	Today {0} times · {1} freed  ·  total {2} times · {3} freed
+{0}시간	{0} h
+🧪 예측: 기록을 모으는 중입니다…	🧪 Forecast: collecting samples…
+🧪 예측: 이 속도면 약 {0} 뒤 RAM 이 가득 찹니다	🧪 Forecast: at this rate RAM will be full in about {0}
+🧪 예측: 이 속도면 약 {0} 뒤 커밋이 한도에 닿습니다 ('메모리 부족' 오류)	🧪 Forecast: at this rate commit will hit the limit in about {0} ('out of memory' errors)
+🧪 예측: 최근 5분 동안 메모리가 꾸준히 늘지 않았습니다	🧪 Forecast: memory has not been growing steadily for the last 5 minutes
+CSV 로 저장	Save as CSV
+프로세스 목록 저장	Save process list
+프로세스 {0}개를 저장했습니다: {1}	Saved {0} processes: {1}
+폴더 열기	Open folder
+저장하지 못했습니다: 	Could not save: 
+자동 정리 제외 풀기	Include in auto clean again
+자동 정리에서 제외	Exclude from auto clean
+{0}: 다시 자동 정리 대상입니다.	{0}: included in auto clean again.
+{0}: 자동 정리 프리셋 · 실험 기능이 이 앱을 건드리지 않습니다.	{0}: auto clean presets and Labs features will leave this app alone.
+자동 정리 제외	Auto clean exclusions
+여기 있는 앱은 자동 정리 프리셋(효율 · 극한)과 실험 기능이 작업 집합을 비우거나 메모리 우선순위를 낮추지 않습니다 (게임 · 방송 · 음악 앱 등)	Auto clean presets (Efficient · Extreme) and Labs features never empty the working set or lower the memory priority of these apps (games, streaming, music apps…)
+예: obs64.exe	e.g. obs64.exe
+빼기	Remove
+아직 없습니다. 프로세스 페이지에서 오른쪽 클릭 → '자동 정리에서 제외' 로도 넣을 수 있습니다.	None yet. You can also right-click an app on the Processes page → 'Exclude from auto clean'.
+알림 영역 아이콘에 메모리 사용률(%) 표시 — 창이 열려 있어도 늘 보임 (80% 주황 · 90% 빨강)	Show memory usage (%) on the tray icon — always visible, even with the window open (orange at 80%, red at 90%)
+아직 다듬는 중인 기능입니다. 모두 기본으로 꺼져 있고, 꺼 두면 MemNow 동작에 아무 영향이 없습니다.	Features still being polished. All are off by default and have no effect on MemNow while off.
+주의	Caution
+실험 기능은 불안정하거나 예고 없이 바뀌거나 빠질 수 있습니다. 문제가 생기면 끄세요.	Experimental features may be unstable, and may change or be removed without notice. Turn them off if something goes wrong.
+실험 기능	Experimental features
+(관리자 권한 필요)	(needs administrator rights)
+켜기	Turn on
+유휴 정리	Idle cleanup
+🧪 유휴 정리	🧪 Idle cleanup
+5분 넘게 키보드 · 마우스를 쓰지 않으면 수정된 메모리 · 대기 메모리를 비우고 같은 페이지를 합칩니다 (자리를 비울 때마다 한 번). 돌아온 직후 앱이 잠깐 느릴 수 있습니다.	After 5 minutes without keyboard or mouse input, flushes modified memory, empties standby memory and combines identical pages (once each time you step away). Apps may be briefly slow when you come back.
+전체 화면 정리	Fullscreen cleanup
+🧪 전체 화면 정리	🧪 Fullscreen cleanup
+게임 등 전체 화면 앱이 앞에 오면 대기 메모리를 한 번 비우고 그 앱의 메모리 우선순위를 보통으로 올립니다. 전체 화면 동안에는 효율 · 극한 프리셋이 앱을 건드리지 않습니다.	When a fullscreen app such as a game comes to the front, empties standby memory once and raises that app's memory priority to normal. While fullscreen, the Efficient and Extreme presets leave apps alone.
+누수 앱 자동 조치	Auto-handle leaking apps
+누수 감지 확신도 90% 이상 · 분당 5 MB 이상 느는 앱의 작업 집합을 비우고 메모리 우선순위를 낮춘 뒤 알립니다 (앱마다 한 번, 앞 창 · 제외 앱 빼고).	For apps flagged with 90%+ leak confidence that grow 5 MB/min or more, empties their working set, lowers their memory priority and notifies you (once per app, never the front window or excluded apps).
+누수가 의심되는 다른 앱의 작업 집합을 MemNow 가 알아서 비우고 메모리 우선순위를 낮춥니다.\n\n그 앱이 느려질 수 있고, 정상적으로 메모리를 늘리는 앱을 잘못 판단할 수도 있습니다. 켤까요?	MemNow will empty the working set and lower the memory priority of other apps it suspects of leaking.\n\nThose apps may slow down, and an app that grows memory on purpose may be misjudged. Turn it on?
+가득 참 예측	Full-memory forecast
+한눈에 페이지에 최근 5분 추세로 RAM 이 가득 차거나 커밋이 한도에 닿기까지 남은 시간을 보여 줍니다. 추세가 바뀌면 크게 틀릴 수 있습니다.	Shows on the Overview page how long until RAM fills up or commit hits its limit, based on the last 5 minutes. It can be far off if the trend changes.
+🧪 누수 의심 앱 {0} ({1} MB/분) 의 작업 집합을 비우고 메모리 우선순위를 낮췄습니다.	🧪 Emptied the working set and lowered the memory priority of suspected leaking app {0} ({1} MB/min).
+수동	Manual
+프리셋: 최적	Preset: Optimal
+프리셋: 효율	Preset: Efficient
+프리셋: 극한	Preset: Extreme
+정리 기록 (수동 · 프리셋 · 명령 줄 · 실험 기능)	Cleanup history (manual · presets · command line · Labs)
+자동 정리 제외 앱 (프리셋 · 실험 기능이 건드리지 않음)	Apps excluded from auto clean (presets and Labs leave them alone)
+프로세스 메모리 목록을 CSV 로 저장	Save the process memory list as CSV
+페이지 파일 (가상 메모리) 크기 · 사용량 · 최고	Page file (virtual memory) size · usage · peak
+시각	Time
+확보	Freed
+한 일	Done
+제외 추가: {0}	Excluded: {0}
+이미 있습니다: {0}	Already excluded: {0}
+제외 삭제: {0}	Removed from exclusions: {0}
+목록에 없습니다: {0}	Not in the list: {0}
+제외 앱이 없습니다.	No excluded apps.
+저장할 파일 경로를 주세요 (예: memnow export procs.csv)	Give a file path to save to (e.g. memnow export procs.csv)
+파일	File
+크기	Size
+사용	Used
+최고	Peak

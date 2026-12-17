@@ -278,23 +278,34 @@ namespace MemNow
         {
             if (!Kit.IsAdmin || Procs.DryRun) return;
             string p = Current;
+            if (p == "off") return;
+            // 🧪 전체 화면 정리가 켜져 있으면 게임 등 전체 화면 앱이 앞에 있는 동안 앱을 건드리지 않음
+            if (Labs.FullscreenActive && p != "optimal") return;
             double avail = st.Total > 0 ? st.Available / (double)st.Total : 1;
             var since = DateTime.Now - _last;
             Mem.CleanResult r = null;
+            string src = "프리셋: " + Names[Math.Max(0, Array.IndexOf(Ids, p))];   // 한국어로 저장, 보일 때 번역
+            var ex = Exclusions.Set();
             if (p == "optimal" && avail < 0.15 && since.TotalMinutes >= 2)
-                r = Mem.Clean(false, false, true, true, false, false);
+                r = Mem.Clean(false, false, true, true, false, false, src);
             else if (p == "efficient" && avail < 0.25 && since.TotalMinutes >= 10)
             {
                 int fg = Procs.ForegroundPid(), me = Process.GetCurrentProcess().Id;
-                foreach (var x in ps.Where(x => x.Session > 0 && x.Pid != fg && x.Pid != me && x.WorkingSet > (150L << 20))) Procs.Trim(x.Pid);
-                r = Mem.Clean(false, false, true, false, false, false);
+                foreach (var x in ps.Where(x => x.Session > 0 && x.Pid != fg && x.Pid != me && x.WorkingSet > (150L << 20) && !ex.Contains(x.Name))) Procs.Trim(x.Pid);
+                r = Mem.Clean(false, false, true, false, false, false, src);
             }
             else if (p == "extreme" && since.TotalMinutes >= 3)
             {
                 int fg = Procs.ForegroundPid(), me = Process.GetCurrentProcess().Id;
-                foreach (var x in ps.Where(x => x.Session > 0 && x.Pid != fg && x.Pid != me)) Procs.SetPriority(x.Pid, 2);
+                foreach (var x in ps.Where(x => x.Session > 0 && x.Pid != fg && x.Pid != me && !ex.Contains(x.Name))) Procs.SetPriority(x.Pid, 2);
                 if (fg > 0) Procs.SetPriority(fg, 5);
-                r = Mem.Clean(true, true, true, false, true, true);
+                if (ex.Count == 0) r = Mem.Clean(true, true, true, false, true, true, src);
+                else
+                {
+                    // 제외 앱이 있으면 시스템 전체 '작업 집합 비우기' 대신 제외 앱만 빼고 하나씩
+                    foreach (var x in ps.Where(x => x.Pid > 4 && x.Pid != me && !ex.Contains(x.Name))) Procs.Trim(x.Pid);
+                    r = Mem.Clean(false, true, true, false, true, true, src);
+                }
             }
             if (r != null) { _last = DateTime.Now; Kit.Log("자동 정리(" + p + ") " + Kit.Size(r.Freed)); Cleaned?.Invoke(r); }
         }
@@ -371,6 +382,7 @@ namespace MemNow
                 Procs.ApplyRules(ps);
                 Presets.Tick(st, ps);
                 Alerts.Tick(st, ps);
+                Labs.Tick(st, ps);
                 Updated?.Invoke();
             }
             catch (Exception ex) { Kit.Log("표본 실패: " + ex.Message); }

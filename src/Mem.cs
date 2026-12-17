@@ -117,7 +117,7 @@ namespace MemNow
 
         public sealed class CleanResult { public long Before, After; public string[] Done; public long Freed => Math.Max(0, After - Before); }
         /// <summary>정리 묶음: ws(작업 집합 비우기) · modified · standby(all/low) · combine · cache</summary>
-        public static CleanResult Clean(bool ws, bool modified, bool standby, bool lowStandbyOnly, bool combine, bool cache)
+        public static CleanResult Clean(bool ws, bool modified, bool standby, bool lowStandbyOnly, bool combine, bool cache, string source = null)
         {
             var done = new System.Collections.Generic.List<string>();
             long before = Status().Available;
@@ -127,7 +127,9 @@ namespace MemNow
             if (standby && Command(lowStandbyOnly ? PurgeLowStandby : PurgeStandby)) done.Add(lowStandbyOnly ? "낮은 우선순위 대기 메모리 비우기" : "대기 메모리 비우기");
             if (combine && Combine() >= 0) done.Add("같은 페이지 합치기");
             System.Threading.Thread.Sleep(150);
-            return new CleanResult { Before = before, After = Status().Available, Done = done.ToArray() };
+            var res = new CleanResult { Before = before, After = Status().Available, Done = done.ToArray() };
+            if (source != null) History.Add(source, res);
+            return res;
         }
     }
 }

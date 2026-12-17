@@ -46,6 +46,10 @@ namespace MemNow
                     case "limit": return Limit(a);
                     case "trim": return Trim(a);
                     case "alert": return AlertCmd(a);
+                    case "history": return HistoryCmd(a);
+                    case "exclude": return ExcludeCmd(a);
+                    case "export": return ExportCmd(a);
+                    case "pagefile": return PageFileCmd();
                     case "version": Cli.Out("MemNow " + Kit.Version); return 0;
                     case "help": case "-h": case "--help": case "/?": Help(); return 0;
                     default: Cli.Err(I18n.F("알 수 없는 명령: {0}", cmd)); Help(); return 2;
@@ -68,7 +72,11 @@ namespace MemNow
                 ("trim <이름|PID>", "그 앱의 작업 집합 비우기"),
                 ("leaks [--watch 300]", "지정한 초 동안 지켜보고 꾸준히 느는 앱 찾기"),
                 ("limit list | add <exe> <MB> [--hard|--low] | remove <exe>", "제한 규칙 (MemNow 창이 켜져 있을 때 적용)"),
-                ("alert status|on|off|<80-95>|check", "메모리 경고 (MemNow 가 켜져 있을 때 알림). check: 지금 기준을 넘는지 확인") })
+                ("alert status|on|off|<80-95>|check", "메모리 경고 (MemNow 가 켜져 있을 때 알림). check: 지금 기준을 넘는지 확인"),
+                ("history [--n 20]", "정리 기록 (수동 · 프리셋 · 명령 줄 · 실험 기능)"),
+                ("exclude list | add <exe> | remove <exe>", "자동 정리 제외 앱 (프리셋 · 실험 기능이 건드리지 않음)"),
+                ("export <파일.csv>", "프로세스 메모리 목록을 CSV 로 저장"),
+                ("pagefile", "페이지 파일 (가상 메모리) 크기 · 사용량 · 최고") })
             { Cli.Out("  " + u); Cli.Out("      " + I18n.T(d)); }
         }
 
@@ -93,6 +101,47 @@ namespace MemNow
             else if (sub != "status") { Cli.Err(I18n.F("알 수 없는 명령: {0}", a[0])); return 2; }
             Cli.Out(I18n.F("메모리 경고: {0} (기준 {1}%)", Alerts.On ? I18n.T("켜짐") : I18n.T("꺼짐"), Alerts.Percent));
             return Alerts.On ? 0 : 1;
+        }
+
+        static int HistoryCmd(List<string> a)
+        {
+            int n = int.TryParse(Cli.Opt(a, "--n"), out var nn) ? nn : 20;
+            var h = History.Read(n);
+            if (Cli.Json) { Cli.JsonOut(h.Select(x => new Dictionary<string, object> { ["time"] = x.Time.ToString("yyyy-MM-ddTHH:mm:ss"), ["source"] = x.Source, ["freed"] = x.Freed, ["availableAfter"] = x.After, ["done"] = x.Done }).ToList()); return 0; }
+            if (h.Count == 0) { Cli.Out(I18n.T("아직 정리한 기록이 없습니다.")); return 0; }
+            Cli.Table(new[] { I18n.T("시각"), I18n.T("방식"), I18n.T("확보"), I18n.T("한 일") }, h.Select(x => (IList<string>)new[] { x.Time.ToString("yyyy-MM-dd HH:mm"), I18n.T(x.Source), Kit.Size(x.Freed), History.DoneText(x.Done) }));
+            return 0;
+        }
+
+        static int ExcludeCmd(List<string> a)
+        {
+            string sub = a.Count > 0 ? a[0].ToLowerInvariant() : "list";
+            if (sub == "add" && a.Count >= 2) { bool ok = Exclusions.Add(a[1]); Cli.Out(ok ? I18n.F("제외 추가: {0}", Exclusions.Norm(a[1])) : I18n.F("이미 있습니다: {0}", Exclusions.Norm(a[1]))); return 0; }
+            if (sub == "remove" && a.Count >= 2) { bool ok = Exclusions.Remove(a[1]); Cli.Out(ok ? I18n.F("제외 삭제: {0}", Exclusions.Norm(a[1])) : I18n.F("목록에 없습니다: {0}", Exclusions.Norm(a[1]))); return ok ? 0 : 3; }
+            if (sub != "list") { Help(); return 2; }
+            var l = Exclusions.List;
+            if (Cli.Json) { Cli.JsonOut(l.Select(x => (object)x).ToList()); return 0; }
+            Cli.Out(l.Count == 0 ? I18n.T("제외 앱이 없습니다.") : string.Join("\n", l.Select(x => x + ".exe")));
+            return 0;
+        }
+
+        static int ExportCmd(List<string> a)
+        {
+            if (a.Count == 0) { Cli.Err(I18n.T("저장할 파일 경로를 주세요 (예: memnow export procs.csv)")); return 2; }
+            string file = System.IO.Path.GetFullPath(a[0]);
+            int n = Export.Csv(file, Procs.Snapshot());
+            Cli.Out(I18n.F("프로세스 {0}개를 저장했습니다: {1}", n, file));
+            return 0;
+        }
+
+        static int PageFileCmd()
+        {
+            Mem.Status();
+            var pf = PageFiles.Read();
+            if (Cli.Json) { Cli.JsonOut(pf.Select(x => new Dictionary<string, object> { ["path"] = x.Path, ["size"] = x.Size, ["inUse"] = x.InUse, ["peak"] = x.Peak }).ToList()); return 0; }
+            if (pf.Count == 0) { Cli.Out(I18n.T("페이지 파일이 없습니다. 커밋 한도가 RAM 크기에 묶여 RAM 이 남아 있어도 '메모리 부족' 오류가 날 수 있습니다.")); return 0; }
+            Cli.Table(new[] { I18n.T("파일"), I18n.T("크기"), I18n.T("사용"), I18n.T("최고") }, pf.Select(x => (IList<string>)new[] { x.Path, Kit.Size(x.Size), Kit.Size(x.InUse), Kit.Size(x.Peak) }));
+            return 0;
         }
 
         static int Status()
@@ -141,7 +190,7 @@ namespace MemNow
         {
             if (!Cli.NeedAdmin()) return 5;
             bool light = Cli.Flag(a, "--light"), all = Cli.Flag(a, "--all");
-            var r = all ? Mem.Clean(true, true, true, false, true, true) : light ? Mem.Clean(false, false, true, true, false, false) : Mem.Clean(false, false, true, false, false, false);
+            var r = all ? Mem.Clean(true, true, true, false, true, true, "CLI") : light ? Mem.Clean(false, false, true, true, false, false, "CLI") : Mem.Clean(false, false, true, false, false, false, "CLI");
             if (Cli.Json) { Cli.JsonOut(new Dictionary<string, object> { ["freed"] = r.Freed, ["before"] = r.Before, ["after"] = r.After, ["done"] = r.Done.ToList() }); return 0; }
             Cli.Out(I18n.F("{0} 확보 · {1}", Kit.Size(r.Freed), string.Join(" · ", r.Done.Select(I18n.T))));
             return r.Done.Length > 0 ? 0 : 1;

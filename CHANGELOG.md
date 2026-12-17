@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.1.0 — 2026-12-18
+- 새 기능: 알림 영역 아이콘에 메모리 사용률(%) 표시 — 창이 열려 있어도 늘 보이고 80% 주황 · 90% 빨강, 마우스를 올리면 사용량 (설정 › 알림 영역에서 끔)
+- 새 기능: 정리 기록 — 수동 · 알림 영역 · 프리셋 · 명령 줄로 정리한 시각 · 확보량 · 한 일을 남기고 한눈에 페이지에 오늘 / 전체 합계 (`memnow history`)
+- 새 기능: 자동 정리 제외 앱 — 효율 · 극한 프리셋과 실험 기능이 게임 · 방송 앱 등을 건드리지 않게 (제한 페이지, 프로세스 오른쪽 클릭, `memnow exclude`)
+- 새 기능: 페이지 파일(가상 메모리) 정보 — 파일마다 크기 · 사용량 · 최고, 페이지 파일이 없거나 가득 찬 적이 있으면 안내 (`memnow pagefile`)
+- 새 기능: 프로세스 목록을 CSV 로 저장 (프로세스 페이지 버튼, `memnow export <파일.csv>`)
+- 실험실(설정 아래 새 페이지, 모두 기본 꺼짐): 🧪 유휴 정리 · 🧪 전체 화면 정리 · 🧪 누수 앱 자동 조치 · 🧪 가득 참 예측
+
+---
+
+- New: memory usage (%) on the tray icon — always visible, even with the window open; orange at 80%, red at 90%, usage on hover (turn off in Settings › Tray)
+- New: cleanup history — time, amount freed and what was done for manual, tray, preset and command-line cleanups, with today / total on the Overview page (`memnow history`)
+- New: auto clean exclusions — keep the Efficient / Extreme presets and Labs features away from games, streaming apps and so on (Limits page, right-click a process, `memnow exclude`)
+- New: page file (virtual memory) info — size, usage and peak per file, with a hint when there is no page file or it has been nearly full (`memnow pagefile`)
+- New: save the process list as CSV (button on the Processes page, `memnow export <file.csv>`)
+- Labs (new page under Settings, all off by default): 🧪 Idle cleanup · 🧪 Fullscreen cleanup · 🧪 Auto-handle leaking apps · 🧪 Full-memory forecast
+
 ## 1.0.5 — 2026-12-18
 - 고침: 다른 프로세스(명령 줄 · 관리자로 다시 실행 등)가 바꾼 설정을 켜져 있는 앱이 몰랐고, 나중에 저장하면서 그 값을 덮어쓰던 문제 (설정 파일이 바뀌면 다시 읽고, 저장 직전에도 다시 읽음)
 
