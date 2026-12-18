@@ -193,9 +193,11 @@ namespace MemNow
             var sub = L.Text("", true);
             var fc = L.Text("", true, 640); fc.ForeColor = t.Warn;
             bool fcOn = Labs.On(Labs.Forecast);
+            var pg = L.Text("", true, 640);
+            bool pgOn = Labs.On(Labs2.PagingWarn);
             var bar = new StackBar(w);
             var spark = new Spark(w, T.Dpi(90)) { Margin = new Padding(0, T.Dpi(8), 0, 0) };
-            Full(card, big); Full(card, sub); if (fcOn) Full(card, fc); Full(card, bar); Full(card, spark);
+            Full(card, big); Full(card, sub); if (fcOn) Full(card, fc); if (pgOn) Full(card, pg); Full(card, bar); Full(card, spark);
             f.Controls.Add(card);
 
             var clean = new TCard("정리", Kit.IsAdmin ? "쓰지 않는 메모리를 비워 사용 가능 메모리를 늘립니다" : "관리자 권한이 필요합니다");
@@ -301,6 +303,12 @@ namespace MemNow
                         : com >= 0 ? I18n.F("🧪 예측: 이 속도면 약 {0} 뒤 커밋이 한도에 닿습니다 ('메모리 부족' 오류)", Mins(com))
                         : I18n.T("🧪 예측: 최근 5분 동안 메모리가 꾸준히 늘지 않았습니다");
                     fc.ForeColor = (ram >= 0 && ram < 30) || (com >= 0 && com < 30) ? t.Danger : t.SubText;
+                }
+                if (pgOn)
+                {
+                    double pps = Labs2.PagesPerSec;
+                    pg.Text = pps < 0 ? I18n.T("🧪 페이징: 재는 중…") : I18n.F("🧪 페이징: 디스크에서 초당 {0} MB 읽는 중 (최근 1분 평균)", (pps * 4096 / 1048576).ToString("0.00"));
+                    pg.ForeColor = pps >= 500 ? t.Danger : pps >= 100 ? t.Warn : t.SubText;
                 }
             }
             Update();
@@ -611,7 +619,81 @@ namespace MemNow
             Lab(Labs.LeakGuard, "누수 앱 자동 조치", "누수 감지 확신도 90% 이상 · 분당 5 MB 이상 느는 앱의 작업 집합을 비우고 메모리 우선순위를 낮춘 뒤 알립니다 (앱마다 한 번, 앞 창 · 제외 앱 빼고).", true,
                 I18n.T("누수가 의심되는 다른 앱의 작업 집합을 MemNow 가 알아서 비우고 메모리 우선순위를 낮춥니다.\n\n그 앱이 느려질 수 있고, 정상적으로 메모리를 늘리는 앱을 잘못 판단할 수도 있습니다. 켤까요?"));
             Lab(Labs.Forecast, "가득 참 예측", "한눈에 페이지에 최근 5분 추세로 RAM 이 가득 차거나 커밋이 한도에 닿기까지 남은 시간을 보여 줍니다. 추세가 바뀌면 크게 틀릴 수 있습니다.", false);
+            Lab(Labs2.MinTrim, "최소화 앱 비우기", "모든 창이 10분 넘게 최소화된 앱의 작업 집합을 한 번 비워 다른 앱이 RAM 을 쓰게 합니다 (제외 앱 빼고). 다시 열 때 잠깐 느릴 수 있습니다.", true);
+            Lab(Labs2.PagingWarn, "페이징 경고", "RAM 이 모자라 디스크(페이지 파일)에서 계속 읽어 들이면 (최근 1분 평균 초당 2 MB 이상 · 사용률 85% 이상) 알리고, 한눈에 페이지에 지금 속도를 보여 줍니다.", false);
             f.Controls.Add(c);
+
+            // 시스템 튜닝: Windows 설정을 바꿈 — 켤 때 경고 · 원래 값 백업 · 끄면 정확히 복원
+            var sc = new TCard("시스템 튜닝", "Windows 설정(레지스트리)을 바꿔 메모리를 아낍니다. 켤 때 바꾸기 전 값을 저장해 두고, 끄면 정확히 그 값으로 되돌립니다.");
+            var revert = new TButton("모두 되돌리기", BtnKind.Normal, "");
+            void SysLab(SysTweak tw)
+            {
+                bool has = SysTweaks.HasBackup(tw);
+                var ck = new TCheck("🧪 " + I18n.T(tw.Name)) { Checked = has };
+                bool busy = false;
+                var st = Sub("");
+                var d = Sub(I18n.T(tw.Desc) + (!SysTweaks.CanWrite(tw) ? "  " + I18n.T("(관리자 권한 필요)") : ""));
+                void State()
+                {
+                    bool b = SysTweaks.HasBackup(tw);
+                    st.Text = !b ? "" : SysTweaks.IsApplied(tw) ? I18n.T(tw.Reboot ? "적용됨 (다시 시작한 뒤부터 효과)" : "적용됨") : I18n.T("MemNow 가 바꿨지만 지금 값이 다릅니다 (다른 프로그램이 바꿈). 끄면 원래 값으로 되돌립니다.");
+                    st.ForeColor = b ? t.Accent : t.SubText; st.Visible = b;
+                    d.Margin = new Padding(T.Dpi(30), 0, 0, b ? 0 : T.Dpi(10));
+                }
+                ck.CheckedChanged += (s, e) =>
+                {
+                    if (busy) return;
+                    string err;
+                    if (ck.Checked)
+                    {
+                        if (tw.Id == SysTweaks.KernelRam && Monitor.Status != null && Monitor.Status.Total < (8L << 30)) { Dialogs.Info(this, I18n.T("RAM 이 8 GB 보다 적은 PC 에서는 오히려 느려질 수 있어 켤 수 없습니다.")); busy = true; ck.Checked = false; busy = false; return; }
+                        if (!SysWarn(tw)) { busy = true; ck.Checked = false; busy = false; return; }
+                        err = SysTweaks.Apply(tw);
+                    }
+                    else err = SysTweaks.Revert(tw);
+                    if (err != null) { Dialogs.Error(this, I18n.T(ck.Checked ? "바꾸지 못했습니다." : "되돌리지 못했습니다.") + "\n\n" + err); busy = true; ck.Checked = SysTweaks.HasBackup(tw); busy = false; }
+                    Labs.Set(tw.Id, SysTweaks.HasBackup(tw));
+                    if (err == null && tw.Reboot) Banner(I18n.T("Windows 를 다시 시작해야 적용됩니다."), ("닫기", () => Banner(null), false));
+                    State(); revert.Enabled = SysTweaks.AnyBackup;
+                };
+                ck.Enabled = SysTweaks.CanWrite(tw) || has;
+                Full(sc, ck);
+                st.Margin = new Padding(T.Dpi(30), T.Dpi(2), 0, T.Dpi(10));
+                sc.Body.Controls.Add(d, 0, sc.Body.RowCount++); sc.Body.SetColumnSpan(d, 2);
+                sc.Body.Controls.Add(st, 0, sc.Body.RowCount++); sc.Body.SetColumnSpan(st, 2);
+                State();
+            }
+            foreach (var tw in SysTweaks.All) SysLab(tw);
+            revert.Enabled = SysTweaks.AnyBackup;
+            revert.Click += (s, e) =>
+            {
+                if (!Dialogs.Confirm(this, I18n.T("실험실이 바꾼 Windows 설정을 모두 바꾸기 전 값으로 되돌립니다."), "되돌리기", "취소")) return;
+                var fails = SysTweaks.RevertAll();
+                if (fails.Count > 0) Dialogs.Error(this, I18n.T("일부를 되돌리지 못했습니다.") + "\n\n" + string.Join("\n", fails));
+                else Dialogs.Info(this, I18n.T("모두 원래대로 되돌렸습니다. 커널 메모리 고정을 되돌렸다면 다시 시작해야 적용됩니다."));
+                RefreshPage();
+            };
+            Full(sc, revert);
+            Full(sc, Sub("MemNow 를 제거할 때도 자동으로 되돌립니다. 명령 줄: memnow labs revert"));
+            f.Controls.Add(sc);
+        }
+
+        /// <summary>시스템 튜닝 경고: 바꾸는 값 · 문제 · 되돌리는 법. 위험이 큰 것은 문구 입력</summary>
+        bool SysWarn(SysTweak tw)
+        {
+            string phrase = I18n.T("켭니다");
+            TInput inp = null;
+            int r = Dialogs.Custom(this, "🧪 " + I18n.T(tw.Name) + " — " + I18n.T("시스템 설정 변경"), I18n.T(tw.Warn), new[] { "이해했고 켭니다", "취소" }, b =>
+            {
+                if (!tw.Typed) return;
+                var t = T.Cur;
+                b.Body.Controls.Add(new Label { Text = I18n.F("확인을 위해 아래에 '{0}' 라고 입력하세요.", phrase), AutoSize = true, ForeColor = t.Warn, BackColor = Color.Transparent, Font = t.Bold, Margin = new Padding(0, T.Dpi(4), 0, T.Dpi(4)) });
+                inp = new TInput(300);
+                b.Body.Controls.Add(inp);
+                b.CanClose = i => i != 0 || inp.Box.Text.Trim() == phrase;
+                b.Shown += (s, e) => inp.Box.Focus();
+            }, 620);
+            return r == 0;
         }
 
         // DevShot 용 예시

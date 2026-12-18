@@ -186,6 +186,7 @@ namespace MemNow
         public static void Set(string key, bool on) { Kit.Set(key, on); Kit.Log("실험 기능 " + key + " = " + on); }
         /// <summary>알림으로 보낼 글 (MainForm 이 경고와 같은 방식으로 보여 줌)</summary>
         public static event Action<string> Notice;
+        public static void Raise(string msg) => Notice?.Invoke(msg);
         /// <summary>지금 전체 화면 앱(게임 등)이 앞에 있음 — GameClean 이 켜져 있을 때만 판단</summary>
         public static volatile bool FullscreenActive;
 

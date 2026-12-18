@@ -383,6 +383,7 @@ namespace MemNow
                 Presets.Tick(st, ps);
                 Alerts.Tick(st, ps);
                 Labs.Tick(st, ps);
+                Labs2.Tick(st, ps);
                 Updated?.Invoke();
             }
             catch (Exception ex) { Kit.Log("표본 실패: " + ex.Message); }

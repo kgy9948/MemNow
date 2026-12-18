@@ -50,6 +50,7 @@ namespace MemNow
                     case "exclude": return ExcludeCmd(a);
                     case "export": return ExportCmd(a);
                     case "pagefile": return PageFileCmd();
+                    case "labs": return LabsCmd(a);
                     case "version": Cli.Out("MemNow " + Kit.Version); return 0;
                     case "help": case "-h": case "--help": case "/?": Help(); return 0;
                     default: Cli.Err(I18n.F("알 수 없는 명령: {0}", cmd)); Help(); return 2;
@@ -76,7 +77,8 @@ namespace MemNow
                 ("history [--n 20]", "정리 기록 (수동 · 프리셋 · 명령 줄 · 실험 기능)"),
                 ("exclude list | add <exe> | remove <exe>", "자동 정리 제외 앱 (프리셋 · 실험 기능이 건드리지 않음)"),
                 ("export <파일.csv>", "프로세스 메모리 목록을 CSV 로 저장"),
-                ("pagefile", "페이지 파일 (가상 메모리) 크기 · 사용량 · 최고") })
+                ("pagefile", "페이지 파일 (가상 메모리) 크기 · 사용량 · 최고"),
+                ("labs [list|revert]", "실험실 시스템 튜닝 상태 · 바꾼 Windows 설정을 모두 원래대로 (제거할 때도 자동)") })
             { Cli.Out("  " + u); Cli.Out("      " + I18n.T(d)); }
         }
 
@@ -131,6 +133,29 @@ namespace MemNow
             string file = System.IO.Path.GetFullPath(a[0]);
             int n = Export.Csv(file, Procs.Snapshot());
             Cli.Out(I18n.F("프로세스 {0}개를 저장했습니다: {1}", n, file));
+            return 0;
+        }
+
+        /// <summary>실험실 시스템 튜닝: list = 상태, revert = 바꾼 값을 모두 원래대로 (관리자 값이 있으면 UAC)</summary>
+        static int LabsCmd(List<string> a)
+        {
+            string sub = a.Count > 0 ? a[0].ToLowerInvariant() : "list";
+            if (sub == "revert")
+            {
+                if (!SysTweaks.AnyBackup) { if (!Cli.Quiet) Cli.Out(I18n.T("실험실이 바꾼 Windows 설정이 없습니다.")); return 0; }
+                if (SysTweaks.All.Any(t => SysTweaks.HasBackup(t) && !SysTweaks.CanWrite(t)))
+                {
+                    if (!Cli.Quiet) Cli.Out(I18n.T("관리자 권한으로 되돌립니다 (UAC)…"));
+                    if (Kit.RelaunchElevated("labs revert -q", true)) Thread.Sleep(700);   // 설정 파일을 다시 읽도록 (0.5초 캐시)
+                }
+                var fails = SysTweaks.RevertAll();
+                foreach (var e in fails) Cli.Err(e);
+                if (fails.Count == 0 && !Cli.Quiet) Cli.Out(I18n.T("실험실이 바꾼 Windows 설정을 모두 원래대로 되돌렸습니다."));
+                return fails.Count == 0 ? 0 : 1;
+            }
+            if (sub != "list") { Cli.Err(I18n.F("알 수 없는 명령: {0}", a[0])); return 2; }
+            if (Cli.Json) { Cli.JsonOut(SysTweaks.All.Select(t => new Dictionary<string, object> { ["id"] = t.Id, ["changed"] = SysTweaks.HasBackup(t), ["applied"] = SysTweaks.IsApplied(t) }).ToList()); return 0; }
+            Cli.Table(new[] { I18n.T("실험 기능"), I18n.T("상태"), I18n.T("바꾸는 값") }, SysTweaks.All.Select(t => (IList<string>)new[] { I18n.T(t.Name), SysTweaks.HasBackup(t) ? I18n.T(SysTweaks.IsApplied(t) ? "켜짐 (되돌릴 수 있음)" : "켜짐 (지금 값이 다름)") : I18n.T("꺼짐"), string.Join("; ", t.Vals.Select(v => v.Name + "=" + v.Value)) }));
             return 0;
         }
 

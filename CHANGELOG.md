@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.2.0 — 2026-12-18
+- 실험실 2차 (모두 기본 꺼짐): 🧪 최소화 앱 비우기 · 🧪 페이징 경고
+- 실험실 › 시스템 튜닝 (Windows 설정을 바꿈 — 켤 때 바꾸는 값 · 문제 · 되돌리는 법을 보여 주는 경고, 바꾸기 전 값을 저장해 두었다가 끄면 정확히 되돌림):
+  - 🧪 커널 메모리 고정 — `HKLM\…\Memory Management\DisablePagingExecutive = 1` (다시 시작 후 적용, RAM 8 GB 미만은 막음, 문구 입력 확인)
+  - 🧪 Edge 미리 실행 끄기 — `HKLM\SOFTWARE\Policies\Microsoft\Edge` 의 `StartupBoostEnabled = 0` · `BackgroundModeEnabled = 0`
+  - 🧪 백그라운드 앱 끄기 — `HKCU\…\BackgroundAccessApplications\GlobalUserDisabled = 1` · `HKCU\…\Search\BackgroundAppGlobalToggle = 0`
+- 실험실 › 모두 되돌리기 버튼, `memnow labs [list|revert]`, MemNow 를 제거할 때도 자동으로 되돌림
+
+---
+
+- Labs round 2 (all off by default): 🧪 Empty minimized apps · 🧪 Paging warning
+- Labs › System tuning (changes Windows settings — a warning shows the values changed, possible problems and how to undo; the value from before is saved and put back exactly when turned off):
+  - 🧪 Pin kernel memory — `HKLM\…\Memory Management\DisablePagingExecutive = 1` (after a restart; blocked under 8 GB RAM; typed confirmation)
+  - 🧪 Stop Edge preloading — `StartupBoostEnabled = 0` · `BackgroundModeEnabled = 0` under `HKLM\SOFTWARE\Policies\Microsoft\Edge`
+  - 🧪 Turn off background apps — `HKCU\…\BackgroundAccessApplications\GlobalUserDisabled = 1` · `HKCU\…\Search\BackgroundAppGlobalToggle = 0`
+- Labs › Revert all button, `memnow labs [list|revert]`, and automatic revert when MemNow is uninstalled
+
 ## 1.1.0 — 2026-12-18
 - 새 기능: 알림 영역 아이콘에 메모리 사용률(%) 표시 — 창이 열려 있어도 늘 보이고 80% 주황 · 90% 빨강, 마우스를 올리면 사용량 (설정 › 알림 영역에서 끔)
 - 새 기능: 정리 기록 — 수동 · 알림 영역 · 프리셋 · 명령 줄로 정리한 시각 · 확보량 · 한 일을 남기고 한눈에 페이지에 오늘 / 전체 합계 (`memnow history`)
