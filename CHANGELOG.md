@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.1 (2026-12-18) — 업데이트 확인 · Update check
+- 업데이트 확인이 사이트의 releases.json 을 먼저 읽어 GitHub 요청 한도(403)에 덜 걸립니다 (3시간 이내 정보는 그대로 쓰고, 아니면 GitHub 에 물어봄).
+---
+- Update checks read the site's releases.json first, so they hit GitHub's rate limit (403) less often (data under 3 hours old is used as is, otherwise GitHub is asked).
+
 ## 1.2.0 — 2026-12-18
 - 실험실 2차 (모두 기본 꺼짐): 🧪 최소화 앱 비우기 · 🧪 페이징 경고
 - 실험실 › 시스템 튜닝 (Windows 설정을 바꿈 — 켤 때 바꾸는 값 · 문제 · 되돌리는 법을 보여 주는 경고, 바꾸기 전 값을 저장해 두었다가 끄면 정확히 되돌림):
