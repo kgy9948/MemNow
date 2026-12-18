@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.3.0 (2026-12-18) — 첫 실행 설정 마법사 · First-run setup
+- 새 기능: 처음 켤 때 설정 마법사 — ① 화면 · 언어 (테마 자동 / 심플 라이트 / 심플 다크, 언어 자동 / 한국어 / English) → ② 시작 · 알림 영역 (창을 닫으면 알림 영역에서 계속, 사용률 아이콘, 업데이트 자동 확인 · 자동 설치) → ③ 메모리 (자동 정리 프리셋, 메모리 경고 · 기준, 자동 정리 제외 앱) → ④ 실험실 (실험 기능 · 시스템 튜닝을 켤 수 있음, 시스템을 바꾸는 것은 원래 경고 창을 그대로 거침) → ⑤ 고른 설정 요약
+- 모든 단계 건너뛰기 가능, 기본값은 지금 설정 그대로 (아무것도 고르지 않으면 동작이 바뀌지 않음). 중간에 닫아도 다시 뜨지 않고, 이미 쓰던 사람은 업데이트 뒤에 뜨지 않음
+- 설정 › 처음 설정 › '처음 설정 다시' 로 언제든 다시 열기
+- 키보드로 조작: ↑↓ · Tab 고르기, ←→ 값 바꾸기, Space 켜기/끄기, Enter 다음, PageUp / PageDown 이전 · 다음, Esc 건너뛰기
+---
+- New: a setup wizard on first launch — ① look & language (theme Auto / Simple light / Simple dark, language Auto / 한국어 / English) → ② startup & tray (keep running in the tray when closed, usage icon, automatic update check / install) → ③ memory (auto-cleanup preset, memory alert and threshold, auto clean exclusions) → ④ Labs (turn on Labs features and system tuning; anything that changes Windows still goes through its usual warning) → ⑤ a summary of your choices
+- Every step can be skipped and the defaults are your current settings (choosing nothing changes nothing). Closing it early counts as seen, and existing users don't get it after updating
+- Open it again any time with Settings › First-run setup › 'Run setup again'
+- Keyboard: ↑↓ / Tab select, ←→ change, Space on/off, Enter next, PageUp / PageDown back / next, Esc skip
+
 ## 1.2.1 (2026-12-18) — 업데이트 확인 · Update check
 - 업데이트 확인이 사이트의 releases.json 을 먼저 읽어 GitHub 요청 한도(403)에 덜 걸립니다 (3시간 이내 정보는 그대로 쓰고, 아니면 GitHub 에 물어봄).
 ---

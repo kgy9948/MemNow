@@ -20,10 +20,12 @@ namespace MemNow
             };
             if (Updater.HandleApplyUpdate(args)) return 0;
             if (args.Length >= 2 && args[0] == "--shot") { DevShot.Run(args, () => { MainForm.Demo(); return new MainForm(); }); return 0; }
+            if (args.Length >= 2 && args[0] == "--wizard-shot") { FirstRun.Shot(args); return 0; }
             if (args.Length > 0 && !args[0].StartsWith("--")) return CliMain(args);
             if (args.Length > 0 && (args[0] == "--help" || args[0] == "-h" || args[0] == "/?")) return CliMain(new[] { "help" });
             if (Kit.ElevateIfNeeded(args)) return 0;
             if (!Kit.SingleInstance()) return 0;
+            FirstRun.Init();   // 설정 파일이 이미 있으면 (업데이트) 첫 실행 마법사를 띄우지 않음 — 무엇이 설정을 쓰기 전에
             Monitor.Start();
             Kit.RunGui(() => new MainForm());
             return 0;

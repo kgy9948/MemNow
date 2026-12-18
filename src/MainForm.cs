@@ -90,6 +90,8 @@ namespace MemNow
             FormClosed += (s, e) => { Monitor.Updated -= OnSample; Presets.Cleaned -= OnAutoClean; Alerts.Fired -= OnAlert; Labs.Notice -= OnLabNotice; };
             if (!Kit.IsAdmin && !DevShot.On) Shown += (s, e) => Banner("관리자 권한이 없어 대기 메모리 · 정리 · 제한 기능이 꺼져 있습니다.", ("닫기", () => Banner(null), false));
             SetupTray();
+            // 첫 실행 설정 마법사 (처음 켤 때 한 번 — 이미 쓰던 사람은 Program 에서 완료로 표시)
+            if (FirstRun.Pending && !DevShot.On) Shown += (s, e) => BeginInvoke(new Action(() => { if (!IsDisposed && FirstRun.Pending) FirstRun.Open(this); }));
         }
 
         static bool TrayOn => Kit.GetBool("tray", true);
@@ -584,6 +586,12 @@ namespace MemNow
             Full(c, L.Row(L.Text(I18n.T("기준"), false), pc));
             Full(c, Sub("MemNow 는 Windows 시작 시 자동으로 실행되지 않습니다. 필요할 때 켜 두세요."));
             f.Controls.Add(c);
+
+            var fr = new TCard("처음 설정", "화면 · 언어 → 시작 · 알림 영역 → 메모리 → 실험실 순서로 고르는 안내를 다시 엽니다");
+            var again = new TButton("처음 설정 다시", BtnKind.Normal, "");
+            again.Click += (s, e) => FirstRun.Open(this);
+            Full(fr, again);
+            f.Controls.Add(fr);
         }
 
         // ── 실험실 ──
@@ -596,104 +604,8 @@ namespace MemNow
             Full(warn, wl);
             f.Controls.Add(warn);
 
-            var c = new TCard("실험 기능");
-            void Lab(string key, string name, string desc, bool needAdmin, string confirm = null, Action changed = null)
-            {
-                var ck = new TCheck("🧪 " + I18n.T(name)) { Checked = Labs.On(key) };
-                bool busy = false;
-                ck.CheckedChanged += (s, e) =>
-                {
-                    if (busy) return;
-                    if (ck.Checked && confirm != null && !Dialogs.Confirm(this, confirm, "켜기", "취소", true)) { busy = true; ck.Checked = false; busy = false; return; }
-                    Labs.Set(key, ck.Checked);
-                    changed?.Invoke();
-                };
-                ck.Enabled = !needAdmin || Kit.IsAdmin;
-                Full(c, ck);
-                var d = Sub(I18n.T(desc) + (needAdmin && !Kit.IsAdmin ? "  " + I18n.T("(관리자 권한 필요)") : ""));
-                d.Margin = new Padding(T.Dpi(30), 0, 0, T.Dpi(10));
-                c.Body.Controls.Add(d, 0, c.Body.RowCount++); c.Body.SetColumnSpan(d, 2);
-            }
-            Lab(Labs.IdleClean, "유휴 정리", "5분 넘게 키보드 · 마우스를 쓰지 않으면 수정된 메모리 · 대기 메모리를 비우고 같은 페이지를 합칩니다 (자리를 비울 때마다 한 번). 돌아온 직후 앱이 잠깐 느릴 수 있습니다.", true);
-            Lab(Labs.GameClean, "전체 화면 정리", "게임 등 전체 화면 앱이 앞에 오면 대기 메모리를 한 번 비우고 그 앱의 메모리 우선순위를 보통으로 올립니다. 전체 화면 동안에는 효율 · 극한 프리셋이 앱을 건드리지 않습니다.", true);
-            Lab(Labs.LeakGuard, "누수 앱 자동 조치", "누수 감지 확신도 90% 이상 · 분당 5 MB 이상 느는 앱의 작업 집합을 비우고 메모리 우선순위를 낮춘 뒤 알립니다 (앱마다 한 번, 앞 창 · 제외 앱 빼고).", true,
-                I18n.T("누수가 의심되는 다른 앱의 작업 집합을 MemNow 가 알아서 비우고 메모리 우선순위를 낮춥니다.\n\n그 앱이 느려질 수 있고, 정상적으로 메모리를 늘리는 앱을 잘못 판단할 수도 있습니다. 켤까요?"));
-            Lab(Labs.Forecast, "가득 참 예측", "한눈에 페이지에 최근 5분 추세로 RAM 이 가득 차거나 커밋이 한도에 닿기까지 남은 시간을 보여 줍니다. 추세가 바뀌면 크게 틀릴 수 있습니다.", false);
-            Lab(Labs2.MinTrim, "최소화 앱 비우기", "모든 창이 10분 넘게 최소화된 앱의 작업 집합을 한 번 비워 다른 앱이 RAM 을 쓰게 합니다 (제외 앱 빼고). 다시 열 때 잠깐 느릴 수 있습니다.", true);
-            Lab(Labs2.PagingWarn, "페이징 경고", "RAM 이 모자라 디스크(페이지 파일)에서 계속 읽어 들이면 (최근 1분 평균 초당 2 MB 이상 · 사용률 85% 이상) 알리고, 한눈에 페이지에 지금 속도를 보여 줍니다.", false);
-            f.Controls.Add(c);
-
-            // 시스템 튜닝: Windows 설정을 바꿈 — 켤 때 경고 · 원래 값 백업 · 끄면 정확히 복원
-            var sc = new TCard("시스템 튜닝", "Windows 설정(레지스트리)을 바꿔 메모리를 아낍니다. 켤 때 바꾸기 전 값을 저장해 두고, 끄면 정확히 그 값으로 되돌립니다.");
-            var revert = new TButton("모두 되돌리기", BtnKind.Normal, "");
-            void SysLab(SysTweak tw)
-            {
-                bool has = SysTweaks.HasBackup(tw);
-                var ck = new TCheck("🧪 " + I18n.T(tw.Name)) { Checked = has };
-                bool busy = false;
-                var st = Sub("");
-                var d = Sub(I18n.T(tw.Desc) + (!SysTweaks.CanWrite(tw) ? "  " + I18n.T("(관리자 권한 필요)") : ""));
-                void State()
-                {
-                    bool b = SysTweaks.HasBackup(tw);
-                    st.Text = !b ? "" : SysTweaks.IsApplied(tw) ? I18n.T(tw.Reboot ? "적용됨 (다시 시작한 뒤부터 효과)" : "적용됨") : I18n.T("MemNow 가 바꿨지만 지금 값이 다릅니다 (다른 프로그램이 바꿈). 끄면 원래 값으로 되돌립니다.");
-                    st.ForeColor = b ? t.Accent : t.SubText; st.Visible = b;
-                    d.Margin = new Padding(T.Dpi(30), 0, 0, b ? 0 : T.Dpi(10));
-                }
-                ck.CheckedChanged += (s, e) =>
-                {
-                    if (busy) return;
-                    string err;
-                    if (ck.Checked)
-                    {
-                        if (tw.Id == SysTweaks.KernelRam && Monitor.Status != null && Monitor.Status.Total < (8L << 30)) { Dialogs.Info(this, I18n.T("RAM 이 8 GB 보다 적은 PC 에서는 오히려 느려질 수 있어 켤 수 없습니다.")); busy = true; ck.Checked = false; busy = false; return; }
-                        if (!SysWarn(tw)) { busy = true; ck.Checked = false; busy = false; return; }
-                        err = SysTweaks.Apply(tw);
-                    }
-                    else err = SysTweaks.Revert(tw);
-                    if (err != null) { Dialogs.Error(this, I18n.T(ck.Checked ? "바꾸지 못했습니다." : "되돌리지 못했습니다.") + "\n\n" + err); busy = true; ck.Checked = SysTweaks.HasBackup(tw); busy = false; }
-                    Labs.Set(tw.Id, SysTweaks.HasBackup(tw));
-                    if (err == null && tw.Reboot) Banner(I18n.T("Windows 를 다시 시작해야 적용됩니다."), ("닫기", () => Banner(null), false));
-                    State(); revert.Enabled = SysTweaks.AnyBackup;
-                };
-                ck.Enabled = SysTweaks.CanWrite(tw) || has;
-                Full(sc, ck);
-                st.Margin = new Padding(T.Dpi(30), T.Dpi(2), 0, T.Dpi(10));
-                sc.Body.Controls.Add(d, 0, sc.Body.RowCount++); sc.Body.SetColumnSpan(d, 2);
-                sc.Body.Controls.Add(st, 0, sc.Body.RowCount++); sc.Body.SetColumnSpan(st, 2);
-                State();
-            }
-            foreach (var tw in SysTweaks.All) SysLab(tw);
-            revert.Enabled = SysTweaks.AnyBackup;
-            revert.Click += (s, e) =>
-            {
-                if (!Dialogs.Confirm(this, I18n.T("실험실이 바꾼 Windows 설정을 모두 바꾸기 전 값으로 되돌립니다."), "되돌리기", "취소")) return;
-                var fails = SysTweaks.RevertAll();
-                if (fails.Count > 0) Dialogs.Error(this, I18n.T("일부를 되돌리지 못했습니다.") + "\n\n" + string.Join("\n", fails));
-                else Dialogs.Info(this, I18n.T("모두 원래대로 되돌렸습니다. 커널 메모리 고정을 되돌렸다면 다시 시작해야 적용됩니다."));
-                RefreshPage();
-            };
-            Full(sc, revert);
-            Full(sc, Sub("MemNow 를 제거할 때도 자동으로 되돌립니다. 명령 줄: memnow labs revert"));
-            f.Controls.Add(sc);
-        }
-
-        /// <summary>시스템 튜닝 경고: 바꾸는 값 · 문제 · 되돌리는 법. 위험이 큰 것은 문구 입력</summary>
-        bool SysWarn(SysTweak tw)
-        {
-            string phrase = I18n.T("켭니다");
-            TInput inp = null;
-            int r = Dialogs.Custom(this, "🧪 " + I18n.T(tw.Name) + " — " + I18n.T("시스템 설정 변경"), I18n.T(tw.Warn), new[] { "이해했고 켭니다", "취소" }, b =>
-            {
-                if (!tw.Typed) return;
-                var t = T.Cur;
-                b.Body.Controls.Add(new Label { Text = I18n.F("확인을 위해 아래에 '{0}' 라고 입력하세요.", phrase), AutoSize = true, ForeColor = t.Warn, BackColor = Color.Transparent, Font = t.Bold, Margin = new Padding(0, T.Dpi(4), 0, T.Dpi(4)) });
-                inp = new TInput(300);
-                b.Body.Controls.Add(inp);
-                b.CanClose = i => i != 0 || inp.Box.Text.Trim() == phrase;
-                b.Shown += (s, e) => inp.Box.Focus();
-            }, 620);
-            return r == 0;
+            f.Controls.Add(LabsUI.FeatureCard(this));
+            f.Controls.Add(LabsUI.SysCard(this, msg => Banner(msg, ("닫기", () => Banner(null), false)), RefreshPage));
         }
 
         // DevShot 용 예시
