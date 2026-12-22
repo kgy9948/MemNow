@@ -95,6 +95,8 @@ namespace MemNow
         }
 
         static bool TrayOn => Kit.GetBool("tray", true);
+        /// <summary>알림 영역 아이콘은 '계속 실행' 을 켜 두면 늘 보임 (창을 열고 닫을 때마다 사라졌다 생기지 않게)</summary>
+        internal static void SyncTray(bool windowOpen = true) { if (_tray != null && !DevShot.On) _tray.Visible = TrayPercent || TrayOn || !windowOpen; }
         /// <summary>알림 영역에 사용률(%) 아이콘을 늘 표시</summary>
         static bool TrayPercent { get => Kit.GetBool("tray.percent", true); set => Kit.Set("tray.percent", value); }
         static Timer _trayTimer;
@@ -115,14 +117,14 @@ namespace MemNow
             {
                 _trayPct = -1; _tray.Text = "MemNow";
                 var f = Application.OpenForms.OfType<MainForm>().FirstOrDefault();
-                if (f != null) { _tray.Icon = f.Icon; if (f.Visible) _tray.Visible = false; }
+                if (f != null) { _tray.Icon = f.Icon; SyncTray(f.Visible); }
             }
         }
         void SetupTray()
         {
             if (_tray != null) return;
             _tray = new NotifyIcon { Icon = Icon, Text = "MemNow", Visible = false };
-            Application.ApplicationExit += (s, e) => { try { _tray.Visible = false; _tray.Dispose(); } catch { } };
+            NoFlicker.KeepTrayIcon(_tray); SyncTray();
             _trayTimer = new Timer { Interval = 2000 };
             _trayTimer.Tick += (s, e) => UpdateTray();
             if (!DevShot.On) { _trayTimer.Start(); UpdateTray(); }
@@ -134,13 +136,13 @@ namespace MemNow
             _tray.ContextMenuStrip = m;
             _tray.DoubleClick += (s, e) => ShowMain();
         }
-        static void ShowMain() { var f = Application.OpenForms.OfType<MainForm>().FirstOrDefault(); if (f == null) return; f.Show(); f.WindowState = FormWindowState.Normal; f.Activate(); _tray.Visible = TrayPercent; }
+        static void ShowMain() { var f = Application.OpenForms.OfType<MainForm>().FirstOrDefault(); if (f == null) return; f.Show(); f.WindowState = FormWindowState.Normal; f.Activate(); SyncTray(); }
 
         protected override void OnFormClosing(FormClosingEventArgs e)
         {
             // 프리셋 · 제한이 켜져 있으면 창을 닫아도 알림 영역에서 계속 (설정으로 끔)
             bool busy = Kit.IsAdmin && (Presets.Current != "off" || Procs.Rules.Count > 0) || Alerts.On;
-            if (!_exit && e.CloseReason == CloseReason.UserClosing && TrayOn && busy)
+            if (!_exit && !Rebuilding && e.CloseReason == CloseReason.UserClosing && TrayOn && busy)
             {
                 e.Cancel = true; Hide();
                 if (!TrayPercent) _tray.Icon = Icon;
@@ -168,7 +170,7 @@ namespace MemNow
                     {
                         bool was = _tray.Visible; if (!TrayPercent) _tray.Icon = Icon; _tray.Visible = true;
                         _tray.ShowBalloonTip(8000, I18n.T(title), msg, ToolTipIcon.Warning);
-                        if (!was) { var tm = new Timer { Interval = 12000 }; tm.Tick += (s, e) => { tm.Dispose(); if (Visible && !TrayPercent) _tray.Visible = false; }; tm.Start(); }
+                        if (!was) { var tm = new Timer { Interval = 12000 }; tm.Tick += (s, e) => { tm.Dispose(); if (Visible) SyncTray(); }; tm.Start(); }
                     }
                 }));
             }
@@ -570,7 +572,7 @@ namespace MemNow
         {
             var c = new TCard("알림 영역", "자동 정리 프리셋 · 제한 규칙 · 메모리 경고는 MemNow 가 켜져 있을 때만 동작합니다");
             var tr = new TCheck("창을 닫으면 알림 영역에서 계속 실행 (프리셋 · 규칙 · 경고가 켜져 있을 때)") { Checked = TrayOn };
-            tr.CheckedChanged += (s, e) => Kit.Set("tray", tr.Checked);
+            tr.CheckedChanged += (s, e) => { Kit.Set("tray", tr.Checked); SyncTray(); };
             Full(c, tr);
             var tp = new TCheck("알림 영역 아이콘에 메모리 사용률(%) 표시 — 창이 열려 있어도 늘 보임 (80% 주황 · 90% 빨강)") { Checked = TrayPercent };
             tp.CheckedChanged += (s, e) => { TrayPercent = tp.Checked; UpdateTray(); };

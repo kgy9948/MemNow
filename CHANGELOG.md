@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.3.1 (2026-12-22) — 깜빡임 · 끊김 고침 · Flicker fixes
+- **페이지를 바꿀 때 깜빡이던 것 고침**: 예전에는 덜 그려진 화면이 최대 0.1초 동안 조각조각 보였습니다. 이제 다 그린 뒤 한 번에 바뀝니다
+- **창이 사라졌다 나타나지 않음**: 테마 · 언어 · 모니터 배율이 바뀔 때 새 창을 다 그린 뒤 바꿔 끼웁니다. 알림 영역에 있거나 최소화한 창은 저절로 튀어나오지 않고, 다른 프로그램(게임)을 쓰는 중이면 포커스를 가져오지 않으며, 최대화한 창은 그대로 최대화됩니다
+- 게임 전체 화면 전환처럼 배율이 잠깐 바뀔 때 여러 번 다시 그리지 않음 · 같은 페이지를 다시 그려도 보던 자리 유지
+- **알림 영역 아이콘이 없어졌다 생기지 않음**: 탐색기가 다시 시작되거나 화면 배율이 바뀌어도 아이콘을 다시 넣고 (관리자 권한으로 켠 경우 포함), 끝낼 때 남는 유령 아이콘을 지웁니다
+- 창을 열고 닫을 때마다 알림 영역 아이콘을 껐다 켜던 것을 없앰 — '알림 영역에서 계속' 이 켜져 있으면 늘 보입니다
+
+---
+- **No more flicker when switching pages**: half-drawn pages used to show for up to 0.1 s; the new page now appears all at once
+- **The window no longer vanishes and comes back** when the theme, language or monitor scale changes. Hidden or minimized windows stay put, focus is not taken from the app or game you are using, and maximized windows stay maximized
+- Brief scale changes (a game going full screen) no longer redraw the window several times; refreshing a page keeps your scroll position
+- **The notification area icon stays**: it is put back when Explorer restarts or the scale changes (also when running as administrator), and no ghost icon is left after exit
+- The icon is no longer toggled each time the window opens or closes; it stays visible while 'keep running in the notification area' is on
+
 ## 1.3.0 (2026-12-18) — 첫 실행 설정 마법사 · First-run setup
 - 새 기능: 처음 켤 때 설정 마법사 — ① 화면 · 언어 (테마 자동 / 심플 라이트 / 심플 다크, 언어 자동 / 한국어 / English) → ② 시작 · 알림 영역 (창을 닫으면 알림 영역에서 계속, 사용률 아이콘, 업데이트 자동 확인 · 자동 설치) → ③ 메모리 (자동 정리 프리셋, 메모리 경고 · 기준, 자동 정리 제외 앱) → ④ 실험실 (실험 기능 · 시스템 튜닝을 켤 수 있음, 시스템을 바꾸는 것은 원래 경고 창을 그대로 거침) → ⑤ 고른 설정 요약
 - 모든 단계 건너뛰기 가능, 기본값은 지금 설정 그대로 (아무것도 고르지 않으면 동작이 바뀌지 않음). 중간에 닫아도 다시 뜨지 않고, 이미 쓰던 사람은 업데이트 뒤에 뜨지 않음

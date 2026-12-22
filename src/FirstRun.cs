@@ -371,7 +371,7 @@ namespace MemNow
             var t = T.Cur;
             var c = new TCard("알림 영역", "자동 정리 프리셋 · 제한 규칙 · 메모리 경고는 MemNow 가 켜져 있을 때만 동작합니다");
             var tr = new TCheck("창을 닫으면 알림 영역에서 계속 실행 (프리셋 · 규칙 · 경고가 켜져 있을 때)") { Checked = Kit.GetBool("tray", true) };
-            tr.CheckedChanged += (s, e) => Kit.Set("tray", tr.Checked);
+            tr.CheckedChanged += (s, e) => { Kit.Set("tray", tr.Checked); MainForm.SyncTray(); };
             KitForm.Full(c, Wrap(tr, Toggle(tr)));
             var tp = new TCheck("알림 영역 아이콘에 메모리 사용률(%) 표시 — 창이 열려 있어도 늘 보임 (80% 주황 · 90% 빨강)") { Checked = Kit.GetBool("tray.percent", true) };
             tp.CheckedChanged += (s, e) => Kit.Set("tray.percent", tp.Checked);
