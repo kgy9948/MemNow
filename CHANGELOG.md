@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.5.0 (2026-12-22) — 부팅 애니메이션 · Startup animation
+- **앱을 켤 때 짧은 부팅 애니메이션**: 램이 꽂히고 칩에 불이 들어옵니다. 이어서 로고 자리에서 원이 열리며 바로 앱 화면이 나옵니다 (약 1.5초)
+- **끄기**: 설정 › 화면 의 부팅 애니메이션 항목. 클릭하거나 키를 누르면 그때만 건너뜁니다. Windows 의 애니메이션 효과를 꺼 두었으면 나오지 않습니다
+
+---
+- **A short startup animation**: the memory stick slots in and its chip lights up, then a circle opens from the logo onto the app (about 1.5 s)
+- **Turn it off** with the startup animation switch in Settings › Display. Click or press a key to skip it once. It does not play when animation effects are off in Windows
+
 ## 1.4.0 (2026-12-22) — 앱 안에서 업데이트 · In-app updates
 - **MemNow 업데이트 창**: 새 버전 확인 → 달라진 점 → 받기 → 설치 → 다시 열기까지 브라우저를 열지 않고 앱 안에서 끝납니다. MemNow 에 맞는 안내가 나오고, '끝낼 때 설치' 와 '이 버전 건너뛰기' 를 고를 수 있습니다
 - 설치 권한 요청을 취소하면 앱을 끄지 않고 지금 버전을 그대로 씁니다
