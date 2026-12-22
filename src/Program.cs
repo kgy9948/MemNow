@@ -16,6 +16,8 @@ namespace MemNow
             {
                 Name = "MemNow", Repo = "kgy9948/MemNow", Brand = Color.FromArgb(0xC5, 0x48, 0xD0),
                 DescKo = "메모리 정보 · 정리 · 누수 감지", DescEn = "Memory info, cleanup and leak detection",
+                UpdateKo = "메모리 정리와 누수 감시가 몇 초 멈췄다가, 다시 열리면 이어집니다.",
+                UpdateEn = "Memory cleanup and leak detection pause for a few seconds and resume when the app reopens.",
                 NeedsAdmin = true, ExtraThemes = false, Cli = true,
             };
             if (Updater.HandleApplyUpdate(args)) return 0;
