@@ -75,14 +75,14 @@ namespace MemNow
 
         public MainForm() : base(1100, 740)
         {
-            AddPage("home", "한눈에", "", BuildHome);
-            AddPage("modules", "RAM 모듈", "", BuildModules);
-            AddFillPage("procs", "프로세스", "", BuildProcs);
-            AddFillPage("leaks", "누수 감지", "", BuildLeaks);
-            AddPage("limits", "제한", "", BuildLimits);
+            AddPage("home", "한눈에", "\uE9D9", BuildHome);
+            AddPage("modules", "RAM 모듈", "\uE950", BuildModules);
+            AddFillPage("procs", "프로세스", "\uE9F5", BuildProcs);
+            AddFillPage("leaks", "누수 감지", "\uEB42", BuildLeaks);
+            AddPage("limits", "제한", "\uE9E9", BuildLimits);
             ExtraSettings = BuildMore;
             AddSettingsPage();
-            AddPage("labs", "실험실", "", BuildLabs);
+            AddPage("labs", "실험실", "\uE9CA", BuildLabs);
             Monitor.Updated += OnSample;
             Presets.Cleaned += OnAutoClean;
             Alerts.Fired += OnAlert;
@@ -207,7 +207,7 @@ namespace MemNow
             var clean = new TCard("정리", Kit.IsAdmin ? "쓰지 않는 메모리를 비워 사용 가능 메모리를 늘립니다" : "관리자 권한이 필요합니다");
             var b1 = new TButton("가볍게", BtnKind.Normal, ""); var b2 = new TButton("대기 메모리 비우기", BtnKind.Normal, ""); var b3 = new TButton("모두 정리", BtnKind.Primary, "");
             var res = L.Text("", true);
-            Full(clean, L.Row(b1, b2, b3)); Full(clean, res);
+            Full(clean, Actions(b1, b2, b3)); Full(clean, res);
             Full(clean, Sub("가볍게: 우선순위가 낮은 대기 메모리만 · 대기 메모리 비우기: 캐시해 둔 파일 데이터 전부 · 모두 정리: 작업 집합 · 수정된 메모리 · 대기 메모리 · 같은 페이지 합치기 (앱이 잠깐 느려질 수 있음)"));
             foreach (var b in new[] { b1, b2, b3 }) b.Enabled = Kit.IsAdmin;
             async void Run(TButton b, bool ws, bool mod, bool sb, bool low, bool comb)

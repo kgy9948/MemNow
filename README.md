@@ -48,7 +48,7 @@ memnow labs revert
 | LauncherNow 실행 버튼 | O |
 | LauncherNow 관리 · 업데이트 | O · O |
 | 앱 자체 자동 업데이트 | O |
-| 추가 테마 · 클로드 에디션 | X · X |
+| 추가 테마 · 클로드 에디션 | O · O |
 | CLI | O |
 
 ## 빌드
@@ -57,5 +57,7 @@ memnow labs revert
 
 ## English
 MemNow shows where your RAM goes (in use, modified, standby, free, compressed, commit), reads your RAM modules (slot, size, type, rated vs. actual speed, maker, part number, empty slots), lists processes by private working set like Task Manager, flags apps whose memory keeps growing, applies per-app caps or memory priority, cleans standby/modified memory and working sets manually or with presets, warns when RAM or commit runs high, shows usage on the tray icon, keeps a cleanup history, lets you exclude apps from auto clean, shows page file usage and exports the process list as CSV. A first-run setup wizard (look & language, startup & tray, memory, Labs, summary — every step skippable, keyboard friendly, reopen from Settings) walks you through the main options. Labs (off by default): idle cleanup, fullscreen cleanup, auto-handling of leaking apps, a full-memory forecast, emptying minimized apps and a paging warning, plus system tuning (pin kernel memory, stop Edge preloading, turn off background apps) with a warning, an exact backup of the original values and Revert all. Windows 10/11, ~0.3 MB.
+
+Themes: Auto, Simple light/dark, Light Plus / Dark Plus with palettes you can make and share, and Claude Edition light/dark with its own layout.
 
 MIT License · NAMU.LABS

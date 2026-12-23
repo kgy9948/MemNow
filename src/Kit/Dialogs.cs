@@ -23,7 +23,7 @@ namespace NowKit
             {
                 T.DpiScale = T.FormScale(this);
                 var t = T.Cur;
-                Text = title ?? Kit.Meta?.Name ?? "";
+                Text = title ?? Kit.Meta?.Title ?? "";
                 ShowMinMax = false; ShowInTaskbar = false; StartPosition = FormStartPosition.CenterParent;
                 MinimizeBox = MaximizeBox = false;
                 try { Icon = Icon.ExtractAssociatedIcon(Kit.ExePath); } catch { }
@@ -39,10 +39,18 @@ namespace NowKit
             }
             public TButton AddButton(string text, int result, BtnKind kind)
             {
-                var b = new TButton(text, kind) { Margin = new Padding(T.Dpi(6), 0, 0, 0) };
+                var b = new TButton(text, kind == BtnKind.Normal && T.Cur.Claude ? BtnKind.Ghost : kind) { Margin = new Padding(T.Dpi(6), 0, 0, 0) };
                 b.Click += (s, e) => { if (result >= 0 && CanClose != null && !CanClose(result)) return; Result = result; Close(); };
                 _btns.Controls.Add(b);
                 return b;
+            }
+            /// <summary>클로드 에디션: 채운 버튼 하나가 맨 오른쪽. 처음 포커스는 주 버튼 (위험한 일이면 그만두는 쪽)</summary>
+            protected override void OnLoad(EventArgs e)
+            {
+                var all = _btns.Controls.OfType<TButton>().ToList(); var main = all.FirstOrDefault(x => x.Kind == BtnKind.Primary || x.Kind == BtnKind.Danger);
+                if (T.Cur.Claude && main != null) _btns.Controls.SetChildIndex(main, 0);
+                base.OnLoad(e);
+                if (main != null && (ActiveControl == null || ActiveControl is TButton)) ActiveControl = main.Kind == BtnKind.Danger ? all.FirstOrDefault(x => x != main) ?? main : main;
             }
             public void FitHeight()
             {

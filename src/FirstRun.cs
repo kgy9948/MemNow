@@ -71,7 +71,7 @@ namespace MemNow
             string sfx = en ? "-en" : "";
             try
             {
-                foreach (var th in new[] { "light", "dark" })
+                foreach (var th in new[] { "light", "dark", "claude-light" })
                 {
                     Kit.Set("theme", th); Kit.ApplyTheme();
                     for (int i = 0; i < SetupWizard.Steps; i++)
@@ -213,7 +213,7 @@ namespace MemNow
             top.Controls.Add(_count); top.Controls.Add(_title); top.Controls.Add(_desc); top.Controls.Add(_bar);
             top.Resize += (s, e) => { int w = Math.Max(T.Dpi(200), top.ClientSize.Width - top.Padding.Horizontal); _desc.MaximumSize = new Size(w, 0); _bar.Width = w; };
 
-            var bottom = new Panel { Dock = DockStyle.Bottom, Height = T.Fh(62), BackColor = Kit.Mix(t.Window, t.Text, t.Dark ? 0.04 : 0.03), Padding = new Padding(T.Dpi(28), T.Dpi(14), T.Dpi(24), T.Dpi(12)) };
+            var bottom = new Panel { Dock = DockStyle.Bottom, Height = Math.Max(T.Fh(62), T.Ch(32) + T.Dpi(30)), BackColor = Kit.Mix(t.Window, t.Text, t.Dark ? 0.04 : 0.03), Padding = new Padding(T.Dpi(28), T.Dpi(14), T.Dpi(24), T.Dpi(12)) };
             var left = new FlowLayoutPanel { Dock = DockStyle.Left, AutoSize = true, WrapContents = false, BackColor = Color.Transparent };
             var right = new FlowLayoutPanel { Dock = DockStyle.Right, AutoSize = true, WrapContents = false, FlowDirection = FlowDirection.RightToLeft, BackColor = Color.Transparent };
             _skip = new TButton("건너뛰기", BtnKind.Normal, "");
@@ -350,10 +350,10 @@ namespace MemNow
         {
             var choices = Kit.ThemeChoices;
             var tc = new TCard("테마", "기본은 '자동' — Windows 의 밝은/어두운 모드를 따라 심플 라이트 · 심플 다크로 바뀝니다.");
-            var th = new TSegment(choices.Select(Kit.ThemeLabel).ToArray());
+            var th = new TCombo(300, choices.Select(k => (object)I18n.T(Kit.ThemeLabel(k))).ToArray());
             th.SelectedIndex = Math.Max(0, Array.IndexOf(choices, Kit.Get("theme", "auto")));
             th.SelectedIndexChanged += (s, e) => { Kit.Set("theme", choices[th.SelectedIndex]); Restart(); };
-            KitForm.Full(tc, Wrap(th, SegNext(th, choices.Length), SegKeys(th, choices.Length)));
+            KitForm.Full(tc, Wrap(th, () => th.SelectedIndex = (th.SelectedIndex + 1) % choices.Length, d => th.SelectedIndex = Math.Max(0, Math.Min(choices.Length - 1, th.SelectedIndex + d))));
             f.Controls.Add(tc);
 
             var langs = new[] { "auto", "ko", "en" };

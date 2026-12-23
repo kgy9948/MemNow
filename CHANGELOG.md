@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.6.0 (2026-12-24) — 새 테마 네 가지 · Four new themes
+- **라이트 플러스 · 다크 플러스**: 미리 만든 색 묶음을 고르거나 색 · 모서리 · 간격을 바꿔 나만의 팔레트로 저장하고, 코드로 주고받을 수 있습니다 (설정 › 화면)
+- **클로드 에디션 라이트 · 다크**: 메뉴가 왼쪽 여백의 책갈피로 바뀌고, 메모리 정리 버튼은 화면 아래에 늘 떠 있습니다
+- 비어 있던 왼쪽 메뉴 아이콘을 채웠습니다
+- 키보드로 버튼 · 목록 상자 · 슬라이더를 모두 다룰 수 있습니다
+- 기본 테마는 그대로 자동(심플 라이트 · 심플 다크)입니다
+
+---
+- **Light Plus and Dark Plus**: pick a ready-made palette, or change colours, corners and spacing, save your own and share it as a code (Settings › Display)
+- **Claude Edition light and dark**: the menu becomes bookmarks in the margin, and the memory clean-up buttons stay at the bottom of the page
+- The side menu now has its icons, which were missing
+- Buttons, drop-down lists and sliders all work from the keyboard
+- The default stays Auto (Simple light / Simple dark)
+
 ## 1.5.0 (2026-12-22) — 부팅 애니메이션 · Startup animation
 - **앱을 켤 때 짧은 부팅 애니메이션**: 램이 꽂히고 칩에 불이 들어옵니다. 이어서 로고 자리에서 원이 열리며 바로 앱 화면이 나옵니다 (약 1.5초)
 - **끄기**: 설정 › 화면 의 부팅 애니메이션 항목. 클릭하거나 키를 누르면 그때만 건너뜁니다. Windows 의 애니메이션 효과를 꺼 두었으면 나오지 않습니다
