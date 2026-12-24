@@ -272,6 +272,8 @@ namespace NowKit
 
         /// <summary>다른 곳에서 같은 앱을 또 켰을 때 (창을 보여 줄 것). 뒤 스레드에서 불림</summary>
         public static event Action ShowRequested;
+        /// <summary>창을 보여 달라는 말을 들은 적이 있음: 아직 창을 만드는 중이었어도 놓치지 않고, 저절로 켜진 창을 숨기지 않게</summary>
+        public static bool ShowAsked;
         static EventWaitHandle _show;
         static string ShowName => @"Local\NAMU.LABS." + Meta.Name + Test + ".show";
         /// <summary>시험(가짜 Windows)에서는 사용자가 켜 둔 진짜 앱과 섞이지 않게 다른 이름을 씀</summary>
@@ -294,7 +296,7 @@ namespace NowKit
                 var s = new System.Security.AccessControl.EventWaitHandleSecurity();
                 using (var id = WindowsIdentity.GetCurrent()) s.AddAccessRule(new System.Security.AccessControl.EventWaitHandleAccessRule(id.User, System.Security.AccessControl.EventWaitHandleRights.FullControl, System.Security.AccessControl.AccessControlType.Allow));
                 _show = new EventWaitHandle(false, EventResetMode.AutoReset, ShowName, out _, s);
-                ThreadPool.RegisterWaitForSingleObject(_show, (o, t) => { try { ShowRequested?.Invoke(); } catch { } }, null, -1, false);
+                ThreadPool.RegisterWaitForSingleObject(_show, (o, t) => { ShowAsked = true; try { ShowRequested?.Invoke(); } catch { } }, null, -1, false);
             }
             catch (Exception ex) { Log("창 열기 신호 준비 실패: " + ex.Message); }
         }

@@ -102,7 +102,7 @@ namespace MemNow
         void AutoStarted(AutoLaunch a)
         {
             if (IsDisposed) return; _auto = true;
-            if (!a.Window) { Hide(); if (!TrayPercent) _tray.Icon = Icon; _tray.Visible = true; }
+            if (!a.Window && !Kit.ShowAsked) { Hide(); if (!TrayPercent) _tray.Icon = Icon; _tray.Visible = true; }
             if (a.Notify) _tray.ShowBalloonTip(4000, "MemNow", I18n.F("{0} 을(를) 관리자 권한으로 켰습니다.", "MemNow"), ToolTipIcon.Info);
         }
         static void ShowFromOther() { var f = Application.OpenForms.OfType<MainForm>().FirstOrDefault(); try { f?.BeginInvoke(new Action(ShowMain)); } catch { } }
