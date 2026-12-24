@@ -26,7 +26,11 @@ namespace NowKit
         static bool Sim => SimBase != null && !Kit.IsAdmin;
         static string Base => Path.Combine(Sim ? SimBase : Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "NAMU.LABS");
         /// <summary>이 앱의 보호된 폴더</summary>
-        public static string Home => Path.Combine(Base, Kit.Meta.Name);
+        public static string Home => HomeOf(Kit.Meta.Name);
+        internal static string HomeOf(string name) => Path.Combine(Base, name);
+        /// <summary>지금 이 프로세스가 옛 이름의 보호된 복사본이면 그 옛 이름 (옛 앱이 스스로 업데이트해 새 앱이 된 직후). 아니면 null</summary>
+        internal static string OldCopy => Kit.Meta.OldNames.FirstOrDefault(n => Same(Kit.ExePath, Path.Combine(HomeOf(n), n + ".exe")) && File.Exists(Path.Combine(HomeOf(n), "autostart.json")));
+        internal static string OldMeta(string name, string key) { try { return MiniJson.Str(MiniJson.Parse(File.ReadAllText(Path.Combine(HomeOf(name), "autostart.json"), Encoding.UTF8)), key); } catch { return null; } }
         public static string Launcher => Path.Combine(Home, "NowStart.exe");
         public static string CopyExe => Path.Combine(Home, Kit.Meta.Name + ".exe");
         static string MetaFile => Path.Combine(Home, "autostart.json");
@@ -155,7 +159,8 @@ namespace NowKit
         [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern bool MoveFileEx(string a, string b, int flags);
         static void Remove(string f) { if (!File.Exists(f)) return; try { File.Delete(f); } catch { MoveFileEx(f, null, 4); } }   // 쓰고 있으면 다음에 켤 때
         /// <summary>(관리자) 이 앱의 보호된 폴더를 통째로 지움</summary>
-        internal static void Wipe()
+        internal static void Wipe() { foreach (var n in Kit.Meta.OldNames) Wipe(HomeOf(n)); Wipe(Home); }
+        internal static void Wipe(string Home)
         {
             if (!Directory.Exists(Home) || (File.GetAttributes(Home) & FileAttributes.ReparsePoint) != 0) return;
             foreach (var f in Directory.GetFiles(Home)) Remove(f);

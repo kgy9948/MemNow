@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.8.0 (2026-12-25) — 새 이름 MemUp (옛 이름 MemNow) · New name: MemUp (formerly MemNow)
+- **이름이 MemUp 으로 바뀌었습니다** (옛 이름 MemNow). 설정과 기록은 그대로 이어집니다. 업데이트하면 바로 가기 이름도 함께 바뀝니다. 명령줄 이름은 `memup` 이고, `memnow` 도 계속 됩니다
+- 새 아이콘과 새 시작 애니메이션, 새 포인트 색
+- **업데이트한 뒤 다시 켜기** (설정 › 업데이트): 끄면 새 버전으로 바꾸기만 하고 앱을 다시 열지 않습니다
+- Windows 와 함께 시작에서 관리자 권한으로 켜는 방법들은 아직 여러 PC 에서 확인하는 중이라 **(시험 중)** 이라고 적었습니다
+
+---
+- **The app is now called MemUp** (formerly MemNow). Your settings and records carry over, and the shortcuts are renamed when you update. The command is now `memup`; `memnow` keeps working
+- New icon, new startup animation and a new accent colour
+- **Reopen after updating** (Settings › Updates): when off, it only installs the new version and does not open the app again
+- In Start with Windows, the choices that start with administrator rights are marked **(testing)**: they are still being checked on more PCs
+
 ## 1.7.0 (2026-12-24) — Windows 와 함께 켜기 · Start with Windows
 - **로그인할 때 저절로 켜기** (설정 맨 위 › Windows 와 함께 시작): 일반 실행 · 관리자 권한으로 조용히 · 관리자 권한 + 알림 · 켤 때마다 확인 창 가운데 고릅니다. 관리자 권한으로 켜면 자동 정리 프리셋과 제한 규칙이 로그인하자마자 돕니다
 - 0 – 300초 기다렸다가 켜기, 창 없이 알림 영역으로만 켜기

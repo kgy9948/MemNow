@@ -1,7 +1,7 @@
 // 1.2.0 실험실 2차
 //  · 시스템 튜닝 (레지스트리): 🧪 커널 메모리 고정 · 🧪 Edge 미리 실행 끄기 · 🧪 백그라운드 앱 끄기
 //    바꾸기 전 원래 값(값이 없었는지 · 키가 없었는지까지)을 설정 lab.<이름>.backup 에 저장하고, 끄면 정확히 되돌린다.
-//    '실험실 › 모두 되돌리기' 버튼, `memnow labs revert`, 제거할 때(setup.ini cleanup.exec) 되돌림.
+//    '실험실 › 모두 되돌리기' 버튼, `memup labs revert`, 제거할 때(setup.ini cleanup.exec) 되돌림.
 //  · 🧪 최소화 앱 비우기 · 🧪 페이징 경고 (시스템은 건드리지 않음)
 using System;
 using System.Collections.Generic;
@@ -47,21 +47,21 @@ namespace MemNow
             {
                 Id = KernelRam, Name = "커널 메모리 고정", Reboot = true, Typed = true,
                 Desc = "Windows 커널 · 드라이버 코드를 디스크(페이지 파일)로 내보내지 않고 RAM 에 둡니다. 오래 쉬었다 돌아올 때나 메모리를 많이 쓸 때 끊김이 줄 수 있습니다 (RAM 16 GB 이상 권장, 다시 시작 후 적용).",
-                Warn = "이 기능은 Windows 시스템 설정(레지스트리)을 바꿉니다.\n\n바꾸는 값:\nHKLM\\SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Memory Management\n  DisablePagingExecutive = 1 (DWORD)\n\n생길 수 있는 문제: 커널 · 드라이버가 쓰는 RAM(보통 수백 MB)을 다른 앱이 쓸 수 없게 됩니다. RAM 이 적은 PC 에서는 오히려 느려질 수 있고, 다시 시작해야 적용됩니다.\n\n되돌리는 법: 이 기능을 끄거나 실험실 › 모두 되돌리기 (또는 명령 줄 memnow labs revert). 바꾸기 전 값을 저장해 두었다가 그대로 되돌리며, 되돌린 뒤에도 다시 시작해야 적용됩니다.",
+                Warn = "이 기능은 Windows 시스템 설정(레지스트리)을 바꿉니다.\n\n바꾸는 값:\nHKLM\\SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Memory Management\n  DisablePagingExecutive = 1 (DWORD)\n\n생길 수 있는 문제: 커널 · 드라이버가 쓰는 RAM(보통 수백 MB)을 다른 앱이 쓸 수 없게 됩니다. RAM 이 적은 PC 에서는 오히려 느려질 수 있고, 다시 시작해야 적용됩니다.\n\n되돌리는 법: 이 기능을 끄거나 실험실 › 모두 되돌리기 (또는 명령 줄 memup labs revert). 바꾸기 전 값을 저장해 두었다가 그대로 되돌리며, 되돌린 뒤에도 다시 시작해야 적용됩니다.",
                 Vals = new[] { new RegVal(true, MM, "DisablePagingExecutive", 1) },
             },
             new SysTweak
             {
                 Id = EdgeBoost, Name = "Edge 미리 실행 끄기",
                 Desc = "Microsoft Edge 의 '시작 부스트'와 '창을 닫은 뒤에도 백그라운드 실행'을 끕니다. Edge 를 쓰지 않을 때 늘 떠 있던 msedge 프로세스(수백 MB)가 사라집니다. Edge 를 다시 열면 적용.",
-                Warn = "이 기능은 Windows 시스템 설정(Edge 정책 레지스트리)을 바꿉니다.\n\n바꾸는 값:\nHKLM\\SOFTWARE\\Policies\\Microsoft\\Edge\n  StartupBoostEnabled = 0 (DWORD)\n  BackgroundModeEnabled = 0 (DWORD)\n\n생길 수 있는 문제: Edge 첫 실행이 조금 느려지고, Edge 를 닫으면 확장 프로그램 · 웹 알림도 멈춥니다. Edge 설정에 '조직에서 관리하는 브라우저' 표시가 나오고 이 두 항목을 Edge 안에서 바꿀 수 없게 됩니다.\n\n되돌리는 법: 이 기능을 끄거나 실험실 › 모두 되돌리기 (또는 memnow labs revert). 원래 값이 없었으면 값과 MemNow 가 만든 키까지 지웁니다.",
+                Warn = "이 기능은 Windows 시스템 설정(Edge 정책 레지스트리)을 바꿉니다.\n\n바꾸는 값:\nHKLM\\SOFTWARE\\Policies\\Microsoft\\Edge\n  StartupBoostEnabled = 0 (DWORD)\n  BackgroundModeEnabled = 0 (DWORD)\n\n생길 수 있는 문제: Edge 첫 실행이 조금 느려지고, Edge 를 닫으면 확장 프로그램 · 웹 알림도 멈춥니다. Edge 설정에 '조직에서 관리하는 브라우저' 표시가 나오고 이 두 항목을 Edge 안에서 바꿀 수 없게 됩니다.\n\n되돌리는 법: 이 기능을 끄거나 실험실 › 모두 되돌리기 (또는 memup labs revert). 원래 값이 없었으면 값과 MemUp 이 만든 키까지 지웁니다.",
                 Vals = new[] { new RegVal(true, @"SOFTWARE\Policies\Microsoft\Edge", "StartupBoostEnabled", 0), new RegVal(true, @"SOFTWARE\Policies\Microsoft\Edge", "BackgroundModeEnabled", 0) },
             },
             new SysTweak
             {
                 Id = BgApps, Name = "백그라운드 앱 끄기",
                 Desc = "Microsoft Store 앱(날씨 · 휴대폰과 연결 · 메일 등)이 창을 열지 않았을 때 백그라운드에서 돌지 못하게 해 메모리 · 배터리를 아낍니다 (현재 사용자만).",
-                Warn = "이 기능은 Windows 사용자 설정(레지스트리)을 바꿉니다.\n\n바꾸는 값:\nHKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\BackgroundAccessApplications\n  GlobalUserDisabled = 1 (DWORD)\nHKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Search\n  BackgroundAppGlobalToggle = 0 (DWORD)\n\n생길 수 있는 문제: Store 앱의 알림 · 동기화 · 라이브 타일이 앱을 열 때까지 멈춥니다 (휴대폰과 연결 · 메일 알림 등). Windows 버전에 따라 효과가 작을 수 있습니다.\n\n되돌리는 법: 이 기능을 끄거나 실험실 › 모두 되돌리기 (또는 memnow labs revert). 바꾸기 전 값으로 정확히 되돌립니다.",
+                Warn = "이 기능은 Windows 사용자 설정(레지스트리)을 바꿉니다.\n\n바꾸는 값:\nHKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\BackgroundAccessApplications\n  GlobalUserDisabled = 1 (DWORD)\nHKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Search\n  BackgroundAppGlobalToggle = 0 (DWORD)\n\n생길 수 있는 문제: Store 앱의 알림 · 동기화 · 라이브 타일이 앱을 열 때까지 멈춥니다 (휴대폰과 연결 · 메일 알림 등). Windows 버전에 따라 효과가 작을 수 있습니다.\n\n되돌리는 법: 이 기능을 끄거나 실험실 › 모두 되돌리기 (또는 memup labs revert). 바꾸기 전 값으로 정확히 되돌립니다.",
                 Vals = new[] { new RegVal(false, @"Software\Microsoft\Windows\CurrentVersion\BackgroundAccessApplications", "GlobalUserDisabled", 1), new RegVal(false, @"Software\Microsoft\Windows\CurrentVersion\Search", "BackgroundAppGlobalToggle", 0) },
             },
         };

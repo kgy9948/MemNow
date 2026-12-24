@@ -1,9 +1,11 @@
-# MemNow
+# MemUp
+
+(옛 이름: MemNow · Formerly MemNow)
 
 **메모리 정보 · 정리 · 누수 감지 · 제한 · 프리셋** + CLI.
 **Memory info, cleanup, leak detection, limits and presets for Windows** + a CLI.
 
-**[🌐 웹사이트 · Website](https://kgy9948.github.io/MemNow/)** · [다운로드 · Download](../../releases/latest)
+**[🌐 웹사이트 · Website](https://kgy9948.github.io/MemUp/)** · [다운로드 · Download](../../releases/latest)
 
 ## 기능
 - 사용량 구성: 사용 중 · 수정됨 · 대기(캐시) · 여유 · 압축됨 · 커밋 · 커널, 최근 10분 그래프
@@ -16,7 +18,7 @@
 - 정리 기록 · 자동 정리 제외 앱 · 페이지 파일 정보 · 프로세스 목록 CSV 저장
 - 알림 영역 아이콘에 메모리 사용률(%) 표시
 - 실험실 (기본 꺼짐): 유휴 정리 · 전체 화면 정리 · 누수 앱 자동 조치 · 가득 참 예측 · 최소화 앱 비우기 · 페이징 경고
-- 실험실 › 시스템 튜닝 (경고 · 원래 값 백업 · 정확히 되돌리기): 커널 메모리 고정 · Edge 미리 실행 끄기 · 백그라운드 앱 끄기 (`memnow labs revert` 로 모두 되돌림, 제거할 때도 자동)
+- 실험실 › 시스템 튜닝 (경고 · 원래 값 백업 · 정확히 되돌리기): 커널 메모리 고정 · Edge 미리 실행 끄기 · 백그라운드 앱 끄기 (`memup labs revert` 로 모두 되돌림, 제거할 때도 자동)
 - 메모리 경고: 사용률이 기준(80 ~ 95%)을 넘거나 커밋이 한도의 90% 에 가까우면 가장 많이 쓰는 앱과 함께 알림 (관리자 권한 필요 없음)
 - 첫 실행 설정 마법사: 화면 · 언어 → 시작 · 알림 영역 → 메모리 → 실험실 → 요약 (모두 건너뛰기 가능, 키보드로 조작, 설정 › '처음 설정 다시')
 - 심플 다크 / 심플 라이트(시스템 따름), 한국어 / English, 자체 자동 업데이트
@@ -24,40 +26,40 @@
 
 ## CLI
 ```
-memnow status
-memnow modules
-memnow top [--n 20] [--all]
-memnow clean [--light|--standby|--all]      (관리자)
-memnow trim <이름|PID>
-memnow leaks [--watch 300]
-memnow limit list | add <exe> <MB> [--hard|--low] | remove <exe>
-memnow alert status|on|off|90|check
-memnow history [--n 20]
-memnow exclude list | add <exe> | remove <exe>
-memnow export <파일.csv>
-memnow pagefile
-memnow labs revert
-memnow autostart status | off | normal | admin-quiet | admin-notify | admin-uac [--delay 0-300] [--window] [--protected-copy]
+memup status
+memup modules
+memup top [--n 20] [--all]
+memup clean [--light|--standby|--all]      (관리자)
+memup trim <이름|PID>
+memup leaks [--watch 300]
+memup limit list | add <exe> <MB> [--hard|--low] | remove <exe>
+memup alert status|on|off|90|check
+memup history [--n 20]
+memup exclude list | add <exe> | remove <exe>
+memup export <파일.csv>
+memup pagefile
+memup labs revert
+memup autostart status | off | normal | admin-quiet | admin-notify | admin-uac [--delay 0-300] [--window] [--protected-copy]
 공통: --json  -q  -y
 ```
 
 ## 앱 성격
-| 항목 | MemNow |
+| 항목 | MemUp |
 |---|---|
 | 관리자 권한 | O (필수) |
 | 자동 실행 | O (로그인하면: 일반 · 관리자 조용히 · 관리자 + 알림 · UAC) |
-| LauncherNow 실행 버튼 | O |
-| LauncherNow 관리 · 업데이트 | O · O |
+| NowDock 실행 버튼 | O |
+| NowDock 관리 · 업데이트 | O · O |
 | 앱 자체 자동 업데이트 | O |
 | 추가 테마 · 클로드 에디션 | O · O |
 | CLI | O |
 
 ## 빌드
-.NET SDK 6 이상: `dotnet build -c Release` → `bin\Release\MemNow.exe` (.NET Framework 4.8, 런타임 설치 불필요).
+.NET SDK 6 이상: `dotnet build -c Release` → `bin\Release\MemUp.exe` (.NET Framework 4.8, 런타임 설치 불필요).
 공용 코드 `src\Kit` 는 NowKit(NAMU.LABS 공용 UI · 업데이트 · CLI)에서 옵니다.
 
 ## English
-MemNow shows where your RAM goes (in use, modified, standby, free, compressed, commit), reads your RAM modules (slot, size, type, rated vs. actual speed, maker, part number, empty slots), lists processes by private working set like Task Manager, flags apps whose memory keeps growing, applies per-app caps or memory priority, cleans standby/modified memory and working sets manually or with presets, warns when RAM or commit runs high, shows usage on the tray icon, keeps a cleanup history, lets you exclude apps from auto clean, shows page file usage and exports the process list as CSV. A first-run setup wizard (look & language, startup & tray, memory, Labs, summary — every step skippable, keyboard friendly, reopen from Settings) walks you through the main options. Labs (off by default): idle cleanup, fullscreen cleanup, auto-handling of leaking apps, a full-memory forecast, emptying minimized apps and a paging warning, plus system tuning (pin kernel memory, stop Edge preloading, turn off background apps) with a warning, an exact backup of the original values and Revert all. Windows 10/11, ~0.3 MB.
+MemUp shows where your RAM goes (in use, modified, standby, free, compressed, commit), reads your RAM modules (slot, size, type, rated vs. actual speed, maker, part number, empty slots), lists processes by private working set like Task Manager, flags apps whose memory keeps growing, applies per-app caps or memory priority, cleans standby/modified memory and working sets manually or with presets, warns when RAM or commit runs high, shows usage on the tray icon, keeps a cleanup history, lets you exclude apps from auto clean, shows page file usage and exports the process list as CSV. A first-run setup wizard (look & language, startup & tray, memory, Labs, summary — every step skippable, keyboard friendly, reopen from Settings) walks you through the main options. Labs (off by default): idle cleanup, fullscreen cleanup, auto-handling of leaking apps, a full-memory forecast, emptying minimized apps and a paging warning, plus system tuning (pin kernel memory, stop Edge preloading, turn off background apps) with a warning, an exact backup of the original values and Revert all. Windows 10/11, ~0.3 MB.
 
 Themes: Auto, Simple light/dark, Light Plus / Dark Plus with palettes you can make and share, and Claude Edition light/dark with its own layout.
 

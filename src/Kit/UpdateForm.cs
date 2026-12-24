@@ -169,7 +169,7 @@ namespace NowKit
                 if (IsDisposed) return;
                 if (Block()) { Reset(false); return; }   // 받는 사이에 새 작업이 시작됐으면
                 _bar.Value = 1; _close.Enabled = false;
-                _status.Text = I18n.F("{0} 새 버전을 설치하는 중… 끝나면 다시 열립니다.", Kit.Meta.Title);
+                _status.Text = I18n.F(Updater.Relaunch ? "{0} 새 버전을 설치하는 중… 끝나면 다시 열립니다." : "{0} 새 버전을 설치합니다. 앱은 끝나고 다시 열리지 않습니다.", Kit.Meta.Title);
                 string err = await Updater.InstallAsync(() => (_main as IUpdateHost)?.QuitForUpdate());
                 if (err == null || IsDisposed) return;
                 _status.Text = I18n.T(err); Reset(true);

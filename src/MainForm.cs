@@ -103,7 +103,7 @@ namespace MemNow
         {
             if (IsDisposed) return; _auto = true;
             if (!a.Window && !Kit.ShowAsked) { Hide(); if (!TrayPercent) _tray.Icon = Icon; _tray.Visible = true; }
-            if (a.Notify) _tray.ShowBalloonTip(4000, "MemNow", I18n.F("{0} 을(를) 관리자 권한으로 켰습니다.", "MemNow"), ToolTipIcon.Info);
+            if (a.Notify) _tray.ShowBalloonTip(4000, "MemUp", I18n.F("{0} 을(를) 관리자 권한으로 켰습니다.", "MemUp"), ToolTipIcon.Info);
         }
         static void ShowFromOther() { var f = Application.OpenForms.OfType<MainForm>().FirstOrDefault(); try { f?.BeginInvoke(new Action(ShowMain)); } catch { } }
         static bool TrayOn => Kit.GetBool("tray", true);
@@ -121,13 +121,13 @@ namespace MemNow
             {
                 int pct = (int)Math.Round(s.UsedRatio * 100);
                 if (pct != _trayPct) { _trayPct = pct; try { _tray.Icon = TrayGlyph.Make(pct, Kit.Meta.Brand); } catch (Exception ex) { Kit.Log("알림 영역 아이콘 실패: " + ex.Message); } }
-                string tip = "MemNow · " + I18n.F("메모리 {0}% ({1} / {2})", pct, Kit.Size(s.InUse), Kit.Size(s.Total));
+                string tip = "MemUp · " + I18n.F("메모리 {0}% ({1} / {2})", pct, Kit.Size(s.InUse), Kit.Size(s.Total));
                 _tray.Text = tip.Length > 63 ? tip.Substring(0, 63) : tip;
                 if (!_tray.Visible) _tray.Visible = true;
             }
             else if (_trayPct != -1)
             {
-                _trayPct = -1; _tray.Text = "MemNow";
+                _trayPct = -1; _tray.Text = "MemUp";
                 var f = Application.OpenForms.OfType<MainForm>().FirstOrDefault();
                 if (f != null) { _tray.Icon = f.Icon; SyncTray(f.Visible); }
             }
@@ -135,7 +135,7 @@ namespace MemNow
         void SetupTray()
         {
             if (_tray != null) return;
-            _tray = new NotifyIcon { Icon = Icon, Text = "MemNow", Visible = false };
+            _tray = new NotifyIcon { Icon = Icon, Text = "MemUp", Visible = false };
             NoFlicker.KeepTrayIcon(_tray); SyncTray();
             _trayTimer = new Timer { Interval = 2000 };
             _trayTimer.Tick += (s, e) => UpdateTray();
@@ -159,7 +159,7 @@ namespace MemNow
                 e.Cancel = true; Hide();
                 if (!TrayPercent) _tray.Icon = Icon;
                 _tray.Visible = true;
-                if (!Kit.GetBool("tray.told", false)) { Kit.Set("tray.told", true); _tray.ShowBalloonTip(4000, "MemNow", I18n.T("알림 영역에서 자동 정리 · 제한을 계속합니다. 끝내려면 아이콘을 오른쪽 클릭하세요."), ToolTipIcon.Info); }
+                if (!Kit.GetBool("tray.told", false)) { Kit.Set("tray.told", true); _tray.ShowBalloonTip(4000, "MemUp", I18n.T("알림 영역에서 자동 정리 · 제한을 계속합니다. 끝내려면 아이콘을 오른쪽 클릭하세요."), ToolTipIcon.Info); }
             }
             base.OnFormClosing(e);
         }
@@ -168,7 +168,7 @@ namespace MemNow
 
         /// <summary>메모리 경고: 창이 보이면 배너, 알림 영역에 있으면 풍선 알림</summary>
         void OnAlert(string msg) => Notify(msg, "메모리 경고");
-        void OnLabNotice(string msg) => Notify(msg, "MemNow 실험실");
+        void OnLabNotice(string msg) => Notify(msg, "MemUp 실험실");
         void Notify(string msg, string title)
         {
             try
@@ -237,7 +237,7 @@ namespace MemNow
             b3.Click += (s, e) => Run(b3, true, true, true, false, true);
             f.Controls.Add(clean);
 
-            var pc = new TCard("자동 정리 프리셋", "MemNow 가 켜져 있는 동안 (창을 닫아도 알림 영역에서 계속)");
+            var pc = new TCard("자동 정리 프리셋", "MemUp 이 켜져 있는 동안 (창을 닫아도 알림 영역에서 계속)");
             var seg = new TSegment(Presets.Names.Select(I18n.T).ToArray());
             int cur = Array.IndexOf(Presets.Ids, Presets.Current); seg.SelectedIndex = Math.Max(0, cur);
             var pd = L.Text(I18n.T(Presets.Descs[Math.Max(0, cur)]), true, 620);
@@ -447,7 +447,7 @@ namespace MemNow
         {
             var ps = Monitor.Processes;
             if (ps == null || ps.Count == 0) return;
-            using (var d = new SaveFileDialog { Filter = "CSV (*.csv)|*.csv", FileName = "MemNow-" + DateTime.Now.ToString("yyyyMMdd-HHmm") + ".csv", Title = I18n.T("프로세스 목록 저장") })
+            using (var d = new SaveFileDialog { Filter = "CSV (*.csv)|*.csv", FileName = "MemUp-" + DateTime.Now.ToString("yyyyMMdd-HHmm") + ".csv", Title = I18n.T("프로세스 목록 저장") })
             {
                 if (d.ShowDialog(this) != DialogResult.OK) return;
                 try
@@ -494,7 +494,7 @@ namespace MemNow
             var t = T.Cur;
             var list = new TList();
             list.Col("이름", 220).Col("PID", 80, 1).Col("증가 속도", 120, 1).Col("처음 → 지금", 200, 1).Col("관찰", 90, 1).Col("확신도", 90, 1);
-            var page = ListFrame("누수 감지", "MemNow 가 켜져 있는 동안 10초마다 각 앱의 커밋 메모리를 기록해, 꾸준히 늘기만 하는 앱을 찾습니다 (5분 이상 관찰 · 분당 1 MB 이상 · 직선에 가까운 증가).", list, out var tools, out var status);
+            var page = ListFrame("누수 감지", "MemUp 이 켜져 있는 동안 10초마다 각 앱의 커밋 메모리를 기록해, 꾸준히 늘기만 하는 앱을 찾습니다 (5분 이상 관찰 · 분당 1 MB 이상 · 직선에 가까운 증가).", list, out var tools, out var status);
             var spark = new Spark(T.Dpi(420), T.Dpi(46)) { Line = t.Warn, Fit = true, Margin = new Padding(T.Dpi(12), 0, 0, 0) };
             tools.Controls.Add(spark);
             void Fill()
@@ -521,7 +521,7 @@ namespace MemNow
         void BuildLimits(FlowLayoutPanel f)
         {
             var t = T.Cur;
-            Header(f, "메모리 제한", "앱마다 메모리 상한이나 우선순위를 정합니다. MemNow 가 켜져 있는 동안 새로 실행되는 프로세스에도 자동으로 적용됩니다.");
+            Header(f, "메모리 제한", "앱마다 메모리 상한이나 우선순위를 정합니다. MemUp 이 켜져 있는 동안 새로 실행되는 프로세스에도 자동으로 적용됩니다.");
             var add = new TCard("새 규칙");
             var exe = new TInput(T.Dpi(240)); exe.Box.Text = _newRuleExe ?? "";
             var mode = new TCombo(T.Dpi(260), I18n.T("작업 집합 상한 (부드럽게)"), I18n.T("커밋 하드 상한 (엄격)"), I18n.T("메모리 우선순위 낮춤"));
@@ -582,7 +582,7 @@ namespace MemNow
         // ── 설정 ──
         void BuildMore(FlowLayoutPanel f)
         {
-            var c = new TCard("알림 영역", "자동 정리 프리셋 · 제한 규칙 · 메모리 경고는 MemNow 가 켜져 있을 때만 동작합니다");
+            var c = new TCard("알림 영역", "자동 정리 프리셋 · 제한 규칙 · 메모리 경고는 MemUp 이 켜져 있을 때만 동작합니다");
             var tr = new TCheck("창을 닫으면 알림 영역에서 계속 실행 (프리셋 · 규칙 · 경고가 켜져 있을 때)") { Checked = TrayOn };
             tr.CheckedChanged += (s, e) => { Kit.Set("tray", tr.Checked); SyncTray(); };
             Full(c, tr);
@@ -612,7 +612,7 @@ namespace MemNow
         void BuildLabs(FlowLayoutPanel f)
         {
             var t = T.Cur;
-            Header(f, "실험실", "아직 다듬는 중인 기능입니다. 모두 기본으로 꺼져 있고, 꺼 두면 MemNow 동작에 아무 영향이 없습니다.");
+            Header(f, "실험실", "아직 다듬는 중인 기능입니다. 모두 기본으로 꺼져 있고, 꺼 두면 MemUp 동작에 아무 영향이 없습니다.");
             var warn = new TCard("주의");
             var wl = L.Text(I18n.T("실험 기능은 불안정하거나 예고 없이 바뀌거나 빠질 수 있습니다. 문제가 생기면 끄세요."), false, 640); wl.ForeColor = t.Warn; wl.Font = t.Bold;
             Full(warn, wl);

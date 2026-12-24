@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!--
-    MemNow : 메모리 정보 · 정리 · 누수 감지 · 제한 · 프리셋 + CLI
+    MemUp : 메모리 정보 · 정리 · 누수 감지 · 제한 · 프리셋 + CLI
     .NET Framework 4.8 (Windows 10/11 기본 내장) → 런타임 설치 없이 실행.  빌드: dotnet build -c Release
   -->
   <PropertyGroup>
@@ -8,16 +8,16 @@
     <TargetFramework>net48</TargetFramework>
     <LangVersion>latest</LangVersion>
     <Nullable>disable</Nullable>
-    <AssemblyName>MemNow</AssemblyName>
+    <AssemblyName>MemUp</AssemblyName>
     <RootNamespace>MemNow</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>app.ico</ApplicationIcon>
     <PlatformTarget>AnyCPU</PlatformTarget>
     <Prefer32Bit>false</Prefer32Bit>
-    <Version>1.7.0</Version>
-    <Product>MemNow</Product>
+    <Version>1.8.0</Version>
+    <Product>MemUp</Product>
     <Company>NAMU.LABS</Company>
-    <AssemblyTitle>MemNow</AssemblyTitle>
+    <AssemblyTitle>MemUp</AssemblyTitle>
     <Description>Memory info, cleanup and leak detection</Description>
     <DebugType>none</DebugType>
     <SatelliteResourceLanguages>ko</SatelliteResourceLanguages>

@@ -96,7 +96,7 @@ namespace MemNow
                                 log.AppendLine("alert toggle back: " + Alerts.On);
                                 w.Press(Keys.Down); Pump(200);
                             }
-                            Snap(w, Path.Combine(dir, "MemNow-wizard-" + (i + 1) + "-" + th + sfx + ".png"));
+                            Snap(w, Path.Combine(dir, "MemUp-wizard-" + (i + 1) + "-" + th + sfx + ".png"));
                         }
                     }
                 }
@@ -137,7 +137,7 @@ namespace MemNow
                 MainForm.Demo();
                 var mf = new MainForm { StartPosition = FormStartPosition.Manual, Location = new Point(-20000, -20000), ShowInTaskbar = false };
                 mf.Show(); Pump(500);
-                foreach (var pg in new[] { "labs", "settings" }) { mf.ShowPage(pg); Pump(400); Snap(mf, Path.Combine(dir, "MemNow-main-" + pg + sfx + ".png")); }
+                foreach (var pg in new[] { "labs", "settings" }) { mf.ShowPage(pg); Pump(400); Snap(mf, Path.Combine(dir, "MemUp-main-" + pg + sfx + ".png")); }
                 mf.Dispose();
             }
             catch (Exception ex) { log.AppendLine("ERROR main " + ex); }
@@ -169,10 +169,10 @@ namespace MemNow
         static readonly string[] Titles = { "화면 · 언어", "시작 · 알림 영역", "메모리", "실험실", "준비 끝" };
         static readonly string[] Descs =
         {
-            "MemNow 를 어떤 모습 · 언어로 쓸지 고르세요. 지금 값이 그대로 기본입니다.",
+            "MemUp 을 어떤 모습 · 언어로 쓸지 고르세요. 지금 값이 그대로 기본입니다.",
             "창을 닫았을 때와 업데이트를 어떻게 할지 고르세요.",
             "자주 바꾸는 메모리 옵션입니다. 고르지 않으면 지금 동작 그대로입니다.",
-            "아직 다듬는 중인 기능입니다. 모두 기본으로 꺼져 있고, 꺼 두면 MemNow 동작에 아무 영향이 없습니다.",
+            "아직 다듬는 중인 기능입니다. 모두 기본으로 꺼져 있고, 꺼 두면 MemUp 동작에 아무 영향이 없습니다.",
             "고른 설정입니다. 설정에서 언제든 바꿀 수 있습니다.",
         };
 
@@ -196,7 +196,7 @@ namespace MemNow
             T.DpiScale = T.FormScale(this);
             var t = T.Cur;
             SuspendLayout();
-            Text = I18n.T("MemNow 처음 설정");
+            Text = I18n.T("MemUp 처음 설정");
             ShowMinMax = false; MinimizeBox = MaximizeBox = false; ShowInTaskbar = false;
             StartPosition = FormStartPosition.CenterParent;
             KeyPreview = true;
@@ -369,7 +369,7 @@ namespace MemNow
         void Start(FlowLayoutPanel f)
         {
             var t = T.Cur;
-            var c = new TCard("알림 영역", "자동 정리 프리셋 · 제한 규칙 · 메모리 경고는 MemNow 가 켜져 있을 때만 동작합니다");
+            var c = new TCard("알림 영역", "자동 정리 프리셋 · 제한 규칙 · 메모리 경고는 MemUp 이 켜져 있을 때만 동작합니다");
             var tr = new TCheck("창을 닫으면 알림 영역에서 계속 실행 (프리셋 · 규칙 · 경고가 켜져 있을 때)") { Checked = Kit.GetBool("tray", true) };
             tr.CheckedChanged += (s, e) => { Kit.Set("tray", tr.Checked); MainForm.SyncTray(); };
             KitForm.Full(c, Wrap(tr, Toggle(tr)));
@@ -397,7 +397,7 @@ namespace MemNow
         // ── ③ 메모리 (핵심 옵션) ──
         void Memory(FlowLayoutPanel f)
         {
-            var pc = new TCard("자동 정리 프리셋", "MemNow 가 켜져 있는 동안 (창을 닫아도 알림 영역에서 계속)");
+            var pc = new TCard("자동 정리 프리셋", "MemUp 이 켜져 있는 동안 (창을 닫아도 알림 영역에서 계속)");
             var seg = new TSegment(Presets.Names);
             int cur = Math.Max(0, Array.IndexOf(Presets.Ids, Presets.Current));
             seg.SelectedIndex = cur;
@@ -470,7 +470,7 @@ namespace MemNow
 
             var n = new TCard("언제든 바꾸기");
             KitForm.Full(n, L.Text(I18n.T("설정에서 언제든 바꿀 수 있습니다. 이 안내는 설정 › 처음 설정 › '처음 설정 다시' 로 다시 열 수 있습니다."), false, 640));
-            KitForm.Full(n, KitForm.Sub("'시작하기' 를 누르면 MemNow 를 씁니다."));
+            KitForm.Full(n, KitForm.Sub("'시작하기' 를 누르면 MemUp 을 씁니다."));
             f.Controls.Add(n);
         }
     }
@@ -484,7 +484,7 @@ namespace MemNow
             new Def { Key = Labs.IdleClean, Name = "유휴 정리", Admin = true, Desc = "5분 넘게 키보드 · 마우스를 쓰지 않으면 수정된 메모리 · 대기 메모리를 비우고 같은 페이지를 합칩니다 (자리를 비울 때마다 한 번). 돌아온 직후 앱이 잠깐 느릴 수 있습니다." },
             new Def { Key = Labs.GameClean, Name = "전체 화면 정리", Admin = true, Desc = "게임 등 전체 화면 앱이 앞에 오면 대기 메모리를 한 번 비우고 그 앱의 메모리 우선순위를 보통으로 올립니다. 전체 화면 동안에는 효율 · 극한 프리셋이 앱을 건드리지 않습니다." },
             new Def { Key = Labs.LeakGuard, Name = "누수 앱 자동 조치", Admin = true, Desc = "누수 감지 확신도 90% 이상 · 분당 5 MB 이상 느는 앱의 작업 집합을 비우고 메모리 우선순위를 낮춘 뒤 알립니다 (앱마다 한 번, 앞 창 · 제외 앱 빼고).",
-                Confirm = "누수가 의심되는 다른 앱의 작업 집합을 MemNow 가 알아서 비우고 메모리 우선순위를 낮춥니다.\n\n그 앱이 느려질 수 있고, 정상적으로 메모리를 늘리는 앱을 잘못 판단할 수도 있습니다. 켤까요?" },
+                Confirm = "누수가 의심되는 다른 앱의 작업 집합을 MemUp 이 알아서 비우고 메모리 우선순위를 낮춥니다.\n\n그 앱이 느려질 수 있고, 정상적으로 메모리를 늘리는 앱을 잘못 판단할 수도 있습니다. 켤까요?" },
             new Def { Key = Labs.Forecast, Name = "가득 참 예측", Desc = "한눈에 페이지에 최근 5분 추세로 RAM 이 가득 차거나 커밋이 한도에 닿기까지 남은 시간을 보여 줍니다. 추세가 바뀌면 크게 틀릴 수 있습니다." },
             new Def { Key = Labs2.MinTrim, Name = "최소화 앱 비우기", Admin = true, Desc = "모든 창이 10분 넘게 최소화된 앱의 작업 집합을 한 번 비워 다른 앱이 RAM 을 쓰게 합니다 (제외 앱 빼고). 다시 열 때 잠깐 느릴 수 있습니다." },
             new Def { Key = Labs2.PagingWarn, Name = "페이징 경고", Desc = "RAM 이 모자라 디스크(페이지 파일)에서 계속 읽어 들이면 (최근 1분 평균 초당 2 MB 이상 · 사용률 85% 이상) 알리고, 한눈에 페이지에 지금 속도를 보여 줍니다." },
@@ -536,7 +536,7 @@ namespace MemNow
                 void State()
                 {
                     bool b = SysTweaks.HasBackup(tw);
-                    st.Text = !b ? "" : SysTweaks.IsApplied(tw) ? I18n.T(tw.Reboot ? "적용됨 (다시 시작한 뒤부터 효과)" : "적용됨") : I18n.T("MemNow 가 바꿨지만 지금 값이 다릅니다 (다른 프로그램이 바꿈). 끄면 원래 값으로 되돌립니다.");
+                    st.Text = !b ? "" : SysTweaks.IsApplied(tw) ? I18n.T(tw.Reboot ? "적용됨 (다시 시작한 뒤부터 효과)" : "적용됨") : I18n.T("MemUp 이 바꿨지만 지금 값이 다릅니다 (다른 프로그램이 바꿈). 끄면 원래 값으로 되돌립니다.");
                     st.ForeColor = b ? t.Accent : t.SubText; st.Visible = b;
                     d.Margin = new Padding(T.Dpi(30), 0, 0, b ? 0 : T.Dpi(10));
                 }
@@ -574,7 +574,7 @@ namespace MemNow
             };
             revert.Click += (s, e) => doRevert();
             KitForm.Full(sc, wrap == null ? revert : wrap(revert, doRevert));
-            KitForm.Full(sc, KitForm.Sub("MemNow 를 제거할 때도 자동으로 되돌립니다. 명령 줄: memnow labs revert"));
+            KitForm.Full(sc, KitForm.Sub("MemUp 을 제거할 때도 자동으로 되돌립니다. 명령 줄: memup labs revert"));
             return sc;
         }
 

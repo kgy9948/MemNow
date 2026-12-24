@@ -276,3 +276,12 @@ Windows 설정에서 꺼 둠	turned off in Windows settings
 이 릴리스에는 파일이 진짜인지 확인할 값이 없어, 관리자 권한으로는 설치하지 않습니다.	This release has no value to verify the file with, so it is not installed with administrator rights.
 받은 파일이 릴리스의 것과 달라 지웠습니다. 잠시 뒤 다시 해 보세요.	The downloaded file did not match the release and was deleted. Please try again later.
 {0} 을(를) 관리자 권한으로 켰습니다.	{0} started with administrator rights.
+업데이트한 뒤 다시 켜기	Reopen after updating
+{0} 새 버전을 설치합니다. 앱은 끝나고 다시 열리지 않습니다.	Installing the new {0}. The app closes and stays closed.
+앱이 켜져 있습니다. 끄고 다시 하거나, 앱의 설정에서 업데이트하세요.	The app is open. Close it and try again, or update from its settings.
+v{0} 설치를 시작했습니다. 끝나면 앱을 다시 켭니다.	Installing v{0}. The app reopens when it is done.
+v{0} 설치를 시작했습니다. 앱은 켜지 않습니다.	Installing v{0}. The app will not be opened.
+새 버전 v{0} 이 있습니다 (지금 v{1})	Version {0} is available (you have v{1})
+이 앱은 런처에서 업데이트합니다.	This app is updated from the launcher.
+앱 이름이 바뀌어 자동 실행을 새 이름으로 다시 등록해야 합니다. 고른 방식은 그대로입니다.	The app has a new name, so start-up needs to be registered again under it. The option you chose stays the same.
+(시험 중)	(testing)

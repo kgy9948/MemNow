@@ -14,15 +14,15 @@ namespace MemNow
         {
             Kit.Meta = new AppMeta
             {
-                Name = "MemNow", Repo = "kgy9948/MemNow", Brand = Color.FromArgb(0xC5, 0x48, 0xD0),
+                Name = "MemUp", OldNames = new[] { "MemNow" }, Repo = "kgy9948/MemUp", Brand = Color.FromArgb(0x0B, 0x74, 0x70), BrandDark = Color.FromArgb(0x10, 0xA7, 0xA1),
                 DescKo = "메모리 정보 · 정리 · 누수 감지", DescEn = "Memory info, cleanup and leak detection",
                 UpdateKo = "메모리 정리와 누수 감시가 몇 초 멈췄다가, 다시 열리면 이어집니다.",
                 UpdateEn = "Memory cleanup and leak detection pause for a few seconds and resume when the app reopens.",
-                NeedsAdmin = true, ExtraThemes = false, Cli = true,
+                NeedsAdmin = true, ExtraThemes = false, Cli = true, TrayArg = "--autostart admin-uac",
                 Auto = new AutoStartSpec
                 {
                     Notes = { ["normal"] = "사용률 표시 · 메모리 경고 · 누수 감지만 됩니다. 정리와 제한은 꺼져 있습니다.", ["admin-quiet"] = "정리 · 제한 · 자동 정리까지 모두 됩니다. 확인 창은 뜨지 않습니다 (지금 한 번만 확인).", ["admin-notify"] = "모두 되고, 켜졌다고 알림을 한 번 보여 줍니다.", ["admin-uac"] = "허용하면 모두 됩니다. 취소하면 켜지지 않습니다." },
-                    NoBoot = "로그인하기 전에는 정리하거나 지켜볼 앱이 없어서 MemNow 에는 이 방식이 없습니다.", OldRun = a => "admin-uac",
+                    Testing = true, NoBoot = "로그인하기 전에는 정리하거나 지켜볼 앱이 없어서 MemUp 에는 이 방식이 없습니다.", OldRun = a => "admin-uac",
                 },
             };
             if (Updater.HandleApplyUpdate(args)) return 0;
@@ -74,7 +74,8 @@ namespace MemNow
                     case "pagefile": return PageFileCmd();
                     case "labs": return LabsCmd(a);
                     case "autostart": return AutoStart.Cli(a);
-                    case "version": Cli.Out("MemNow " + Kit.Version); return 0;
+                    case "update": return Updater.Command(a);
+                    case "version": Cli.Out("MemUp " + Kit.Version); return 0;
                     case "help": case "-h": case "--help": case "/?": Help(); return 0;
                     default: Cli.Err(I18n.F("알 수 없는 명령: {0}", cmd)); Help(); return 2;
                 }
@@ -84,9 +85,9 @@ namespace MemNow
 
         static void Help()
         {
-            Cli.Out("MemNow " + Kit.Version + " — " + I18n.T("메모리 정보 · 정리 · 누수 감지"));
+            Cli.Out("MemUp " + Kit.Version + " — " + I18n.T("메모리 정보 · 정리 · 누수 감지"));
             Cli.Out("");
-            Cli.Out(I18n.T("사용법: memnow <명령> [옵션] [--json] [-q] [-y]"));
+            Cli.Out(I18n.T("사용법: memup <명령> [옵션] [--json] [-q] [-y]"));
             Cli.Out("");
             foreach (var (u, d) in new[] {
                 ("status", "메모리 사용량 · 구성 (대기 · 수정됨 · 여유는 관리자 터미널에서)"),
@@ -95,8 +96,8 @@ namespace MemNow
                 ("clean [--light|--standby|--all]", "정리 (관리자): 가볍게 · 대기 메모리 · 모두 (기본 --standby)"),
                 ("trim <이름|PID>", "그 앱의 작업 집합 비우기"),
                 ("leaks [--watch 300]", "지정한 초 동안 지켜보고 꾸준히 느는 앱 찾기"),
-                ("limit list | add <exe> <MB> [--hard|--low] | remove <exe>", "제한 규칙 (MemNow 창이 켜져 있을 때 적용)"),
-                ("alert status|on|off|<80-95>|check", "메모리 경고 (MemNow 가 켜져 있을 때 알림). check: 지금 기준을 넘는지 확인"),
+                ("limit list | add <exe> <MB> [--hard|--low] | remove <exe>", "제한 규칙 (MemUp 창이 켜져 있을 때 적용)"),
+                ("alert status|on|off|<80-95>|check", "메모리 경고 (MemUp 이 켜져 있을 때 알림). check: 지금 기준을 넘는지 확인"),
                 ("history [--n 20]", "정리 기록 (수동 · 프리셋 · 명령 줄 · 실험 기능)"),
                 ("exclude list | add <exe> | remove <exe>", "자동 정리 제외 앱 (프리셋 · 실험 기능이 건드리지 않음)"),
                 ("export <파일.csv>", "프로세스 메모리 목록을 CSV 로 저장"),
@@ -153,7 +154,7 @@ namespace MemNow
 
         static int ExportCmd(List<string> a)
         {
-            if (a.Count == 0) { Cli.Err(I18n.T("저장할 파일 경로를 주세요 (예: memnow export procs.csv)")); return 2; }
+            if (a.Count == 0) { Cli.Err(I18n.T("저장할 파일 경로를 주세요 (예: memup export procs.csv)")); return 2; }
             string file = System.IO.Path.GetFullPath(a[0]);
             int n = Export.Csv(file, Procs.Snapshot());
             Cli.Out(I18n.F("프로세스 {0}개를 저장했습니다: {1}", n, file));
