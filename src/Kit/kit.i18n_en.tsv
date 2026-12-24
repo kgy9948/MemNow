@@ -254,7 +254,7 @@ Windows 와 함께 켜기 (관리자 방식은 확인 창이 한 번 뜸)	Start 
 로그인하면 알림 영역 아이콘도 켜기	Also show the notification area icon after sign-in
 {0} 이(가) 있는 폴더는 다른 프로그램도 파일을 바꿀 수 있습니다. 이 방식으로 켜려면 관리자만 바꿀 수 있는 폴더(Program Files)에 복사본을 두어야 합니다. 업데이트하면 복사본도 함께 바뀌고, 끄면 지워집니다.	Other programs can change the files in the folder {0} is in. To start it this way, a copy has to be kept in a folder only administrators can change (Program Files). The copy is updated together with the app and removed when you turn this off.
 보호된 폴더에 복사본 두기	Keep a copy in the protected folder
-'{0}' 를 켜거나, 관리자 권한이 없는 방식을 고르세요.	Turn on "{0}", or choose a way without administrator rights.
+'{0}' 를 켜거나 다른 방식을 고르세요.	Turn on "{0}" or choose another way.
 {0} 이(가) 있는 폴더는 다른 프로그램도 파일을 바꿀 수 있어서, 그대로는 이 방식으로 켤 수 없습니다. 관리자만 바꿀 수 있는 폴더에 복사본을 두면 쓸 수 있습니다.	Other programs can change the files in the folder {0} is in, so this way of starting is not available from there. It works with a copy in a folder only administrators can change.
 지금 Windows 계정은 관리자 계정이 아니어서 이 방식을 쓸 수 없습니다. '일반 실행' 을 고르세요.	Your Windows account is not an administrator account, so this is not available. Choose "Start normally".
 관리자 확인을 취소해서 바꾸지 않았습니다.	You canceled the administrator prompt. Nothing was changed.

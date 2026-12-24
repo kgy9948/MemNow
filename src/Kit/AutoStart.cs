@@ -489,7 +489,7 @@ namespace NowKit
                 b.CanClose = i =>
                 {
                     if (i != 0) return true;
-                    string m = Sel(); if (IsTask(m) && !place && !copy.Checked) { Dialogs.Info(b, I18n.F("'{0}' 를 켜거나, 관리자 권한이 없는 방식을 고르세요.", I18n.T("보호된 폴더에 복사본 두기"))); return false; }
+                    string m = Sel(); if (IsTask(m) && !place && !copy.Checked) { Dialogs.Info(b, I18n.F("'{0}' 를 켜거나 다른 방식을 고르세요.", I18n.T("보호된 폴더에 복사본 두기"))); return false; }
                     if (Demo != null) return true;
                     b.UseWaitCursor = true; b.Enabled = false; int code = Failed;
                     try { code = Set(m, (int)delay.Value, !tray.Checked, vis.Checked, copy.Checked, out err); } finally { b.Enabled = true; b.UseWaitCursor = false; }
