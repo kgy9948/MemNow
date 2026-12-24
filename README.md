@@ -37,6 +37,7 @@ memnow exclude list | add <exe> | remove <exe>
 memnow export <파일.csv>
 memnow pagefile
 memnow labs revert
+memnow autostart status | off | normal | admin-quiet | admin-notify | admin-uac [--delay 0-300] [--window] [--protected-copy]
 공통: --json  -q  -y
 ```
 
@@ -44,7 +45,7 @@ memnow labs revert
 | 항목 | MemNow |
 |---|---|
 | 관리자 권한 | O (필수) |
-| 자동 실행 | X |
+| 자동 실행 | O (로그인하면: 일반 · 관리자 조용히 · 관리자 + 알림 · UAC) |
 | LauncherNow 실행 버튼 | O |
 | LauncherNow 관리 · 업데이트 | O · O |
 | 앱 자체 자동 업데이트 | O |

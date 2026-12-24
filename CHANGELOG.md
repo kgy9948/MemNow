@@ -1,5 +1,23 @@
 # Changelog
 
+## 1.7.0 (2026-12-24) — Windows 와 함께 켜기 · Start with Windows
+- **로그인할 때 저절로 켜기** (설정 맨 위 › Windows 와 함께 시작): 일반 실행 · 관리자 권한으로 조용히 · 관리자 권한 + 알림 · 켤 때마다 확인 창 가운데 고릅니다. 관리자 권한으로 켜면 자동 정리 프리셋과 제한 규칙이 로그인하자마자 돕니다
+- 0 – 300초 기다렸다가 켜기, 창 없이 알림 영역으로만 켜기
+- **안전장치**: 관리자 권한으로 저절로 켜지는 파일은 다른 프로그램이 바꿀 수 없는 곳에 있어야만 등록됩니다. 앱이 그런 폴더에 없으면 Program Files 아래 관리자만 쓸 수 있는 폴더에 복사본을 두고, 실행하기 전 환경 변수도 깨끗이 비웁니다
+- **업데이트 확인 강화**: 받은 파일이 릴리스에 적힌 SHA-256 과 다르면 지우고 설치하지 않습니다. 관리자 권한일 때는 관리자만 쓸 수 있는 폴더에 받습니다
+- 또 켜면 알림 영역에 숨어 있던 창이 나옵니다. 관리자 권한일 때 연 웹 주소는 보통 권한의 브라우저로 열립니다
+- 명령줄 `memnow autostart status | off | normal | admin-quiet | admin-notify | admin-uac` (`--delay`, `--window`, `--protected-copy`, `--json`)
+- 제거하면 자동 실행 작업과 복사본도 함께 지워집니다
+
+---
+- **Start when you sign in** (top of Settings › Start with Windows): normally, silently as administrator, as administrator with a notification, or with the prompt every time. As administrator, cleanup presets and limits work from the moment you sign in
+- Wait 0 – 300 seconds first, and start only in the notification area
+- **Safety**: a file is only registered to start with administrator rights if other programs cannot change it. If the app is not in such a folder, a copy is kept in an administrator-only folder under Program Files, and it starts with a clean set of environment variables
+- **Stricter updates**: a download that does not match the SHA-256 of the release is deleted, not installed. With administrator rights, downloads go to an administrator-only folder
+- Starting the app again brings back the window hidden in the notification area. Web links opened with administrator rights use a normal browser
+- Command line: `memnow autostart status | off | normal | admin-quiet | admin-notify | admin-uac` (`--delay`, `--window`, `--protected-copy`, `--json`)
+- Uninstalling removes the start-up task and the copy too
+
 ## 1.6.0 (2026-12-24) — 새 테마 네 가지 · Four new themes
 - **라이트 플러스 · 다크 플러스**: 미리 만든 색 묶음을 고르거나 색 · 모서리 · 간격을 바꿔 나만의 팔레트로 저장하고, 코드로 주고받을 수 있습니다 (설정 › 화면)
 - **클로드 에디션 라이트 · 다크**: 메뉴가 왼쪽 여백의 책갈피로 바뀌고, 메모리 정리 버튼은 화면 아래에 늘 떠 있습니다

@@ -181,6 +181,7 @@ namespace NowKit
         /// <summary>DevShot --dlg: 이 페이지에서 열어 볼 대화 상자들 (이름, 여는 동작)</summary>
         public virtual System.Collections.Generic.IEnumerable<System.Collections.Generic.KeyValuePair<string, Action>> DevDialogs(string page)
         {
+            if (page == "settings" && Kit.Meta.Auto != null) yield return new System.Collections.Generic.KeyValuePair<string, Action>("autostart", () => AutoStart.Edit(this, AutoStart.Demo ?? new AutoState()));
             if (page == "settings") yield return new System.Collections.Generic.KeyValuePair<string, Action>("bugreport", () => Support.BugReport(this));
             if (page == "settings") yield return new System.Collections.Generic.KeyValuePair<string, Action>("palette", () => { using (var pf = new PaletteForm(this, T.Cur.Dark)) pf.ShowDialog(this); });
             if (page == "settings" && Kit.Meta.SelfUpdate) yield return new System.Collections.Generic.KeyValuePair<string, Action>("update", () =>
@@ -209,7 +210,7 @@ namespace NowKit
                     flow.SuspendLayout(); flow.Left = cx + host.AutoScrollPosition.X; host.Padding = new Padding(0, T.Dpi(ClaudeLook.PageTop), 0, T.Dpi(20)); flow.Top = host.Padding.Top + host.AutoScrollPosition.Y;
                     foreach (Control c in flow.Controls)
                     {
-                        bool full = c.Tag as string == "full";
+                        bool full = c.Tag as string == "full" || c is Label hl && (hl.Font.Bold && hl.Font.Size >= T.Cur.Font.Size || hl.Font.Size > T.Cur.Lead.Size);   // 묶음 제목은 왼쪽 끝부터
                         if (c is TCard card) { card.SetWidth(cw, hang); seen = true; continue; }
                         // 절 사이에 따로 놓인 줄은 본문 칸에 맞춤
                         int ind = seen && !full ? hang : 0; if (margins.TryGetValue(c, out var m)) c.Margin = new Padding(m.Left + ind, m.Top, m.Right, m.Bottom);

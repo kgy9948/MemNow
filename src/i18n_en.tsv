@@ -105,7 +105,11 @@ MemNow 가 켜져 있는 동안 10초마다 각 앱의 커밋 메모리를 기�
 알림 영역	Notification area
 자동 정리 프리셋 · 제한 규칙은 MemNow 가 켜져 있을 때만 동작합니다	Auto-cleanup presets and limit rules only work while MemNow is running
 창을 닫으면 알림 영역에서 계속 실행 (프리셋 · 규칙이 있을 때)	Keep running in the notification area when the window closes (when a preset or rule is active)
-MemNow 는 Windows 시작 시 자동으로 실행되지 않습니다. 필요할 때 켜 두세요.	MemNow doesn't start with Windows. Leave it running when you need it.
+사용률 표시 · 메모리 경고 · 누수 감지만 됩니다. 정리와 제한은 꺼져 있습니다.	Shows usage, warns and watches for leaks only. Cleanup and limits stay off.
+정리 · 제한 · 자동 정리까지 모두 됩니다. 확인 창은 뜨지 않습니다 (지금 한 번만 확인).	Everything works: cleanup, limits and automatic cleanup. No prompt appears (you confirm once, now).
+모두 되고, 켜졌다고 알림을 한 번 보여 줍니다.	Everything works, and one notification tells you it started.
+허용하면 모두 됩니다. 취소하면 켜지지 않습니다.	Everything works if you allow it. If you cancel, it does not start.
+로그인하기 전에는 정리하거나 지켜볼 앱이 없어서 MemNow 에는 이 방식이 없습니다.	Not in MemNow: before you sign in there are no apps to clean up or watch.
 작업 집합 비우기	Trim working sets
 수정된 메모리 쓰기	Write modified memory
 파일 캐시 줄이기	Shrink file cache

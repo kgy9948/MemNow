@@ -135,13 +135,13 @@ namespace NowKit
             _note.Text = note ?? ""; _note.Visible = !string.IsNullOrEmpty(note);
             Notes(_r.Notes);
             _go.Text = I18n.T("지금 업데이트"); _close.Text = I18n.T("나중에");
-            bool has = (Kit.Portable ? _r.PortableUrl : _r.SetupUrl) != null || _demo;
+            bool has = (Updater.UseZip ? _r.PortableUrl : _r.SetupUrl) != null || _demo;
             _go.Visible = _later.Visible = _skip.Visible = has;
             if (!has) _status.Text = I18n.T("이 릴리스에 설치 파일이 없습니다");
             Block();
         }
 
-        long Size_() => _r == null ? 0 : Kit.Portable ? _r.PortableSize : _r.SetupSize;
+        long Size_() => _r == null ? 0 : Updater.UseZip ? _r.PortableSize : _r.SetupSize;
         static string Mb(long b) => b >= 1 << 20 ? (b / 1048576.0).ToString("0.0") + " MB" : Math.Max(1, b / 1024) + " KB";
 
         /// <summary>복사 · 전송처럼 끊으면 안 되는 일을 하는 중이면 이유를 보여 주고 시작하지 않음</summary>

@@ -376,8 +376,8 @@ namespace MemNow
             var tp = new TCheck("알림 영역 아이콘에 메모리 사용률(%) 표시 — 창이 열려 있어도 늘 보임 (80% 주황 · 90% 빨강)") { Checked = Kit.GetBool("tray.percent", true) };
             tp.CheckedChanged += (s, e) => Kit.Set("tray.percent", tp.Checked);
             KitForm.Full(c, Wrap(tp, Toggle(tp)));
-            KitForm.Full(c, KitForm.Sub("MemNow 는 Windows 시작 시 자동으로 실행되지 않습니다. 필요할 때 켜 두세요."));
             f.Controls.Add(c);
+            f.Controls.Add(AutoStart.Card(this));
 
             var up = new TCard("업데이트", "GitHub 릴리스에서 새 버전을 확인합니다");
             var auto = new TCheck("자동으로 확인 (하루 한 번)") { Checked = Updater.AutoCheck };

@@ -91,9 +91,21 @@ namespace MemNow
             if (!Kit.IsAdmin && !DevShot.On) Shown += (s, e) => Banner("관리자 권한이 없어 대기 메모리 · 정리 · 제한 기능이 꺼져 있습니다.", ("닫기", () => Banner(null), false));
             SetupTray();
             // 첫 실행 설정 마법사 (처음 켤 때 한 번 — 이미 쓰던 사람은 Program 에서 완료로 표시)
-            if (FirstRun.Pending && !DevShot.On) Shown += (s, e) => BeginInvoke(new Action(() => { if (!IsDisposed && FirstRun.Pending) FirstRun.Open(this); }));
+            if (!DevShot.On) Shown += (s, e) => { if (Started != null) { var st = Started; Started = null; BeginInvoke(new Action(() => AutoStarted(st))); } AutoStart.Check(this); };
+            Kit.ShowRequested -= ShowFromOther; Kit.ShowRequested += ShowFromOther;
+            if (FirstRun.Pending && Started == null && !DevShot.On) Shown += (s, e) => BeginInvoke(new Action(() => { if (!IsDisposed && FirstRun.Pending) FirstRun.Open(this); }));
         }
 
+        /// <summary>Windows 와 함께 저절로 켜졌음 (첫 창에서 한 번 씀)</summary>
+        internal static AutoLaunch Started;
+        static bool _auto;   // 저절로 켜진 실행에서는 창을 닫아도 알림 영역에 남음
+        void AutoStarted(AutoLaunch a)
+        {
+            if (IsDisposed) return; _auto = true;
+            if (!a.Window) { Hide(); if (!TrayPercent) _tray.Icon = Icon; _tray.Visible = true; }
+            if (a.Notify) _tray.ShowBalloonTip(4000, "MemNow", I18n.F("{0} 을(를) 관리자 권한으로 켰습니다.", "MemNow"), ToolTipIcon.Info);
+        }
+        static void ShowFromOther() { var f = Application.OpenForms.OfType<MainForm>().FirstOrDefault(); try { f?.BeginInvoke(new Action(ShowMain)); } catch { } }
         static bool TrayOn => Kit.GetBool("tray", true);
         /// <summary>알림 영역 아이콘은 '계속 실행' 을 켜 두면 늘 보임 (창을 열고 닫을 때마다 사라졌다 생기지 않게)</summary>
         internal static void SyncTray(bool windowOpen = true) { if (_tray != null && !DevShot.On) _tray.Visible = TrayPercent || TrayOn || !windowOpen; }
@@ -141,7 +153,7 @@ namespace MemNow
         protected override void OnFormClosing(FormClosingEventArgs e)
         {
             // 프리셋 · 제한이 켜져 있으면 창을 닫아도 알림 영역에서 계속 (설정으로 끔)
-            bool busy = Kit.IsAdmin && (Presets.Current != "off" || Procs.Rules.Count > 0) || Alerts.On;
+            bool busy = Kit.IsAdmin && (Presets.Current != "off" || Procs.Rules.Count > 0) || Alerts.On || _auto;
             if (!_exit && !Rebuilding && e.CloseReason == CloseReason.UserClosing && TrayOn && busy)
             {
                 e.Cancel = true; Hide();
@@ -586,7 +598,7 @@ namespace MemNow
             pc.SelectedIndexChanged += (s, e) => Alerts.Percent = opts[pc.SelectedIndex];
             Full(c, al);
             Full(c, L.Row(L.Text(I18n.T("기준"), false), pc));
-            Full(c, Sub("MemNow 는 Windows 시작 시 자동으로 실행되지 않습니다. 필요할 때 켜 두세요."));
+            f.Controls.Add(AutoStart.Card(this));
             f.Controls.Add(c);
 
             var fr = new TCard("처음 설정", "화면 · 언어 → 시작 · 알림 영역 → 메모리 → 실험실 순서로 고르는 안내를 다시 엽니다");
@@ -613,7 +625,7 @@ namespace MemNow
         // DevShot 용 예시
         public static void Demo()
         {
-            Procs.DryRun = true;
+            Procs.DryRun = true; AutoStart.Demo = new AutoState { Mode = "admin-quiet", Delay = 10, Copy = true };
             _ram = new RamInfo { Slots = 4, MaxCapacity = 128L << 30 };
             _ram.Modules.Add(new RamModule { Slot = "DIMM_A2", Bank = "BANK 1", Maker = "SK hynix", Part = "HMCG88AGBUA081N", Capacity = 16L << 30, Speed = 5600, Configured = 4800, VoltageMv = 1100, Type = "DDR5", Form = "DIMM" });
             _ram.Modules.Add(new RamModule { Slot = "DIMM_B2", Bank = "BANK 3", Maker = "SK hynix", Part = "HMCG88AGBUA081N", Capacity = 16L << 30, Speed = 5600, Configured = 4800, VoltageMv = 1100, Type = "DDR5", Form = "DIMM" });

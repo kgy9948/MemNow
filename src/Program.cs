@@ -19,18 +19,36 @@ namespace MemNow
                 UpdateKo = "메모리 정리와 누수 감시가 몇 초 멈췄다가, 다시 열리면 이어집니다.",
                 UpdateEn = "Memory cleanup and leak detection pause for a few seconds and resume when the app reopens.",
                 NeedsAdmin = true, ExtraThemes = false, Cli = true,
+                Auto = new AutoStartSpec
+                {
+                    Notes = { ["normal"] = "사용률 표시 · 메모리 경고 · 누수 감지만 됩니다. 정리와 제한은 꺼져 있습니다.", ["admin-quiet"] = "정리 · 제한 · 자동 정리까지 모두 됩니다. 확인 창은 뜨지 않습니다 (지금 한 번만 확인).", ["admin-notify"] = "모두 되고, 켜졌다고 알림을 한 번 보여 줍니다.", ["admin-uac"] = "허용하면 모두 됩니다. 취소하면 켜지지 않습니다." },
+                    NoBoot = "로그인하기 전에는 정리하거나 지켜볼 앱이 없어서 MemNow 에는 이 방식이 없습니다.", OldRun = a => "admin-uac",
+                },
             };
             if (Updater.HandleApplyUpdate(args)) return 0;
+            if (AutoStart.Handle(args, out int ac)) return ac;
+            if (args.Length > 0 && args[0] == "--unregister") return Unregister();
             if (args.Length >= 2 && args[0] == "--shot") { DevShot.Run(args, () => { MainForm.Demo(); return new MainForm(); }); return 0; }
             if (args.Length >= 2 && args[0] == "--wizard-shot") { FirstRun.Shot(args); return 0; }
             if (args.Length > 0 && !args[0].StartsWith("--")) return CliMain(args);
             if (args.Length > 0 && (args[0] == "--help" || args[0] == "-h" || args[0] == "/?")) return CliMain(new[] { "help" });
-            if (Kit.ElevateIfNeeded(args)) return 0;
+            var auto = AutoStart.Begin(args);
+            if (AutoStart.Gate(args, auto, true)) return 0;
             if (!Kit.SingleInstance()) return 0;
+            MainForm.Started = auto;
             FirstRun.Init();   // 설정 파일이 이미 있으면 (업데이트) 첫 실행 마법사를 띄우지 않음 — 무엇이 설정을 쓰기 전에
             Monitor.Start();
             Kit.RunGui(() => new MainForm());
-            return 0;
+            return Kit.ExitCode;
+        }
+
+        /// <summary>제거할 때: 자동 실행(작업 · 보호된 복사본)과 실험실이 바꾼 Windows 설정을 원래대로. 관리자 확인은 한 번만</summary>
+        static int Unregister()
+        {
+            if (!Kit.IsAdmin && SysTweaks.All.Any(t => SysTweaks.HasBackup(t) && !SysTweaks.CanWrite(t))) { AutoStart.RemoveRun(); if (Kit.RelaunchElevated("--unregister", true)) return 0; }
+            bool ok = AutoStart.RemoveAll();
+            foreach (var e in SysTweaks.RevertAll()) { Kit.Log("제거: 실험실 되돌리기 실패 — " + e); ok = false; }
+            return ok ? 0 : 1;
         }
 
         static int CliMain(string[] argv)
@@ -55,6 +73,7 @@ namespace MemNow
                     case "export": return ExportCmd(a);
                     case "pagefile": return PageFileCmd();
                     case "labs": return LabsCmd(a);
+                    case "autostart": return AutoStart.Cli(a);
                     case "version": Cli.Out("MemNow " + Kit.Version); return 0;
                     case "help": case "-h": case "--help": case "/?": Help(); return 0;
                     default: Cli.Err(I18n.F("알 수 없는 명령: {0}", cmd)); Help(); return 2;
@@ -82,6 +101,7 @@ namespace MemNow
                 ("exclude list | add <exe> | remove <exe>", "자동 정리 제외 앱 (프리셋 · 실험 기능이 건드리지 않음)"),
                 ("export <파일.csv>", "프로세스 메모리 목록을 CSV 로 저장"),
                 ("pagefile", "페이지 파일 (가상 메모리) 크기 · 사용량 · 최고"),
+                (AutoStart.CliHelp, "Windows 와 함께 켜기 (관리자 방식은 확인 창이 한 번 뜸)"),
                 ("labs [list|revert]", "실험실 시스템 튜닝 상태 · 바꾼 Windows 설정을 모두 원래대로 (제거할 때도 자동)") })
             { Cli.Out("  " + u); Cli.Out("      " + I18n.T(d)); }
         }

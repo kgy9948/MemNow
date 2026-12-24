@@ -55,6 +55,9 @@ namespace NowKit
             public void FitHeight()
             {
                 int w = ClientSize.Width - T.Dpi(44);
+                // 스위치 · 줄이 창보다 넓으면 (큰 글자 · 영어) 창을 넓힘
+                int need = Body.Controls.Cast<Control>().Where(c => !(c is Label) && (c is TCheck || c is FlowLayoutPanel)).Select(c => c.PreferredSize.Width + c.Margin.Horizontal).DefaultIfEmpty(0).Max() + T.Dpi(6);
+                if (need > w) { ClientSize = new Size(Math.Min(need, T.Dpi(760)) + T.Dpi(44), ClientSize.Height); w = ClientSize.Width - T.Dpi(44); }
                 foreach (Control c in Body.Controls) if (c is Label l) l.MaximumSize = new Size(w, 0); else if (c.Dock == DockStyle.None && !(c is FlowLayoutPanel)) c.Width = Math.Min(c.Width, w);
                 Body.PerformLayout();
                 int h = Body.PreferredSize.Height + _btns.PreferredSize.Height + T.Dpi(70) + T.Dpi(T.Cur.TitleHeight);
