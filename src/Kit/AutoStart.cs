@@ -203,13 +203,22 @@ namespace NowKit
         // Run 값은 설치한 앱(복사본이면 원래 앱)을 가리킴
         static string Cmd(string mode, int delay, bool window) => "\"" + (Protected.IsCopy ? Protected.CopySource ?? GuiExe : GuiExe) + "\" --autostart " + mode + (delay > 0 ? " --delay " + delay : "") + (window ? " --window" : "");
 
+        /// <summary>(시험) 가짜 관리자 확인을 거쳐 불린 쪽</summary>
+        public static void SimElevate() { if (Sys is SimSys s) s.Up = true; }
+        /// <summary>지금 등록된 것이 이 설치본(또는 그 복사본)의 것인가</summary>
+        public static bool IsMine()
+        {
+            foreach (var p in new[] { TaskPath }.Concat(Spec.OldTasks)) { var t = ParseTask(Sys.Task(p)); if (t != null) return Mine(t); }
+            var w = Words(Sys.Run(App)); return MyRun(w);
+        }
+        public static bool NeedsAdminToRemove { get { try { return Directory.Exists(Protected.Home) || new[] { TaskPath }.Concat(Spec.OldTasks).Any(p => { var t = ParseTask(Sys.Task(p)); return t != null && Mine(t); }); } catch { return false; } } }
         static int Admin(string args) => Sys.Elevated ? Serve(args.Split(' ')) : Sys.Elevate(AdminArg + " " + args);
 
         public static string Why(int code)
         {
             switch (code)
             {
-                case NeedCopy: return I18n.F("{0} 이(가) 있는 폴더는 다른 프로그램도 파일을 바꿀 수 있어서, 그대로는 관리자 권한으로 저절로 켜지 않습니다. 관리자만 바꿀 수 있는 폴더에 복사본을 두면 쓸 수 있습니다.", Kit.Meta.Title);
+                case NeedCopy: return I18n.F("{0} 이(가) 있는 폴더는 다른 프로그램도 파일을 바꿀 수 있어서, 그대로는 이 방식으로 켤 수 없습니다. 관리자만 바꿀 수 있는 폴더에 복사본을 두면 쓸 수 있습니다.", Kit.Meta.Title);
                 case NotAdminAccount: return I18n.T("지금 Windows 계정은 관리자 계정이 아니어서 이 방식을 쓸 수 없습니다. '일반 실행' 을 고르세요.");
                 case Canceled: return I18n.T("관리자 확인을 취소해서 바꾸지 않았습니다.");
                 case Usage: return I18n.T("이 앱에서는 고를 수 없는 방식입니다.");
@@ -279,8 +288,9 @@ namespace NowKit
                     using (p) try { if (p.Id != Process.GetCurrentProcess().Id && Protected.Under(p.MainModule.FileName, Protected.Home)) { p.Kill(); p.WaitForExit(8000); } } catch { }
         }
 
-        /// <summary>Run 값만 치움 (내 것이거나 가리키는 파일이 없을 때)</summary>
-        public static void RemoveRun() { var run = Sys.Run(App); if (run == null) return; var w = Words(run); if (w.Count > 0 && (Protected.Same(w[0], GuiExe) || !File.Exists(w[0]))) Sys.SetRun(App, null); }
+        /// <summary>Run 값만 치움 (이 설치본을 가리킬 때만)</summary>
+        public static void RemoveRun() { if (MyRun(Words(Sys.Run(App)))) Sys.SetRun(App, null); }
+        static bool MyRun(List<string> w) => w.Count > 0 && (Protected.Same(w[0], GuiExe) || Protected.IsCopy && Protected.Same(w[0], Protected.CopySource ?? ""));
         /// <summary>제거할 때: Run 값 · 작업 · 보호된 폴더를 모두 치움. 관리자 권한이 필요하면 한 번 물음</summary>
         public static bool RemoveAll()
         {
@@ -297,7 +307,7 @@ namespace NowKit
         static bool Mine(TaskInfo t)
         {
             var w = Words(t.Args); string exe = Protected.Same(t.Command, Protected.Launcher) && w.Count > 0 ? w[0] : t.Command;
-            return Protected.Same(exe, GuiExe) || Protected.Under(exe, Protected.Home) && (Protected.CopySource == null || Protected.Same(Protected.CopySource, GuiExe)) || !File.Exists(exe);
+            return Protected.Same(exe, GuiExe) || Protected.Under(exe, Protected.Home) && (Protected.CopySource == null || Protected.Same(Protected.CopySource, GuiExe));
         }
 
         // ═══════════ 켜질 때 ═══════════
@@ -372,7 +382,8 @@ namespace NowKit
             {
                 if (Protected.IsCopy || !File.Exists(Protected.CopyExe)) return;
                 var s = Read(); if (!s.Copy || s.Problem != "version") return;
-                if (Fix(s) == Ok) Kit.Log("자동 실행 복사본을 " + Kit.Version + " 로 바꿈");
+                if (Kit.Get("autostart.asked") == Kit.Version && !Sys.Elevated) return;   // 이 버전에서 이미 취소했음 → 창 안의 띠로만 알림
+                int c = Fix(s); if (c == Ok) Kit.Log("자동 실행 복사본을 " + Kit.Version + " 로 바꿈"); else if (c == Canceled) Kit.Set("autostart.asked", Kit.Version);
             }
             catch (Exception ex) { Kit.Log("자동 실행 복사본 바꾸기 실패: " + ex.Message); }
         }
@@ -449,12 +460,12 @@ namespace NowKit
                 b.Body.Controls.Clear(); var t = T.Cur;
                 void Add(Control x, int left, int top) { x.Margin = new Padding(T.Dpi(left), T.Dpi(top), 0, 0); b.Body.Controls.Add(x); }
                 void Head(string s) => Add(new Label { Text = I18n.T(s), AutoSize = true, Font = t.Bold, ForeColor = t.Text, BackColor = Color.Transparent }, 0, 10);
-                Label Sub(string s, int left) { var l = L.Text(I18n.T(s), true, 560); Add(l, left, 0); return l; }
+                void Sub(string s, int left, int top = 0) { var l = L.Text(I18n.T(s), true, 580 - left); if (left == 0) Add(l, 0, top); else Add(L.Stack(l), left, top); }   // 들여 쓴 글은 감싸서 창 폭을 넘지 않게
                 void Radio(string m, string text) { var c = new TCheck(text, true, "auto") { TabStop = true }; rs[m] = c; Add(c, 0, 5); var n = Note(m); if (n.Length > 0) Sub(n, 28); }
                 Radio("off", "끄기");
                 Head("로그인하면");
                 foreach (var m in Spec.Modes.Where(x => x != "boot")) Radio(m, m == "normal" ? "일반 실행" : m == "admin-quiet" ? "관리자 권한으로 조용히" : m == "admin-notify" ? "관리자 권한으로 켜고 알림 표시" : "켤 때마다 관리자 확인 창(UAC) 표시");
-                if (Spec.NoAdmin != null) Sub(Spec.NoAdmin, 0);
+                if (Spec.NoAdmin != null) Sub(Spec.NoAdmin, 0, 6);
                 Head("컴퓨터가 켜지면");
                 if (Spec.Modes.Contains("boot")) Radio("boot", "로그인하기 전에 켜기"); else Sub(Spec.NoBoot ?? "이 앱은 로그인하기 전에 할 일이 없어 고를 수 없습니다.", 0);
                 // 자세히
@@ -462,7 +473,7 @@ namespace NowKit
                 opt = L.Row(L.Text(I18n.T("기다렸다가 켜기"), false), delay, L.Text(I18n.T("초 (0 – 300)"), true)); Add(opt, 0, 14);
                 tray = new TCheck("창을 열지 않고 알림 영역으로만") { Checked = !cur.Window || cur.Mode == "off" }; Add(tray, 0, 4); tray.Visible = Spec.Tray;
                 vis = new TCheck("로그인하면 알림 영역 아이콘도 켜기") { Checked = cur.Mode != "boot" || cur.Visible }; Add(vis, 0, 4);
-                safeBox = L.Stack(safe = L.Text(I18n.F("{0} 이(가) 있는 폴더는 다른 프로그램도 파일을 바꿀 수 있습니다. 관리자 권한으로 저절로 켜려면 관리자만 바꿀 수 있는 폴더(Program Files)에 복사본을 두어야 합니다. 업데이트하면 복사본도 함께 바뀌고, 끄면 지워집니다.", Kit.Meta.Title), true, 560), copy = new TCheck("보호된 폴더에 복사본 두기") { Checked = cur.Copy });
+                safeBox = L.Stack(safe = L.Text(I18n.F("{0} 이(가) 있는 폴더는 다른 프로그램도 파일을 바꿀 수 있습니다. 이 방식으로 켜려면 관리자만 바꿀 수 있는 폴더(Program Files)에 복사본을 두어야 합니다. 업데이트하면 복사본도 함께 바뀌고, 끄면 지워집니다.", Kit.Meta.Title), true, 560), copy = new TCheck("보호된 폴더에 복사본 두기") { Checked = cur.Copy });
                 Add(safeBox, 0, 8);
                 Add(new Label { Text = "", AutoSize = false, Height = 1, Width = T.Dpi(560) }, 0, 0);
                 var ok = b.Controls.Cast<Control>().SelectMany(Deep).OfType<TButton>().ToList();
@@ -496,7 +507,7 @@ namespace NowKit
         public static int Cli(List<string> a)
         {
             string sub = a.Count > 0 ? a[0].ToLowerInvariant() : "status"; if (a.Count > 0) a.RemoveAt(0);
-            sub = sub == "on" ? Spec.Modes.Contains("admin-quiet") && Kit.Meta.NeedsAdmin ? "admin-quiet" : "normal" : sub == "quiet" || sub == "task" ? "admin-quiet" : sub == "uac" || sub == "prompt" ? "admin-uac" : sub;
+            sub = sub == "on" ? Spec.Modes.Contains("admin-quiet") && Kit.Meta.NeedsAdmin ? "admin-quiet" : "normal" : sub == "quiet" || sub == "task" ? Spec.Modes.Contains("admin-quiet") ? "admin-quiet" : Spec.OldTask : sub == "uac" || sub == "prompt" ? "admin-uac" : sub;
             if (sub == "status")
             {
                 var s = Read(true);

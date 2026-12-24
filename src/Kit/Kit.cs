@@ -130,6 +130,7 @@ namespace NowKit
         public static bool Relaunching;   // 관리자로 다시 실행하고 끝내는 중 (이때는 업데이트를 설치하지 않음)
         public static bool RelaunchElevated(string args, bool wait = false)
         {
+            if (Test.Length > 0) { Log("시험: 관리자 확인 창을 띄우지 않음 — " + args); return false; }
             try
             {
                 var p = Process.Start(new ProcessStartInfo(ExePath, args ?? "") { UseShellExecute = true, Verb = "runas", WorkingDirectory = ExeDir });
