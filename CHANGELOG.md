@@ -1,5 +1,29 @@
 # Changelog
 
+## 1.9.0 (2026-12-25) — 왜 늘었는지 보이는 메모리 · See why memory grew
+- **전후 사진** (프로세스 › 사진 찍기 · 전후 비교): 지금 모습을 남겨 두고, 앱을 켜거나 쓴 뒤와 비교합니다. 어떤 앱이 얼마나 늘고 줄었는지, 새로 켜졌는지, 프로세스가 늘었는지가 나옵니다. 이름을 붙일 수 있고 30장까지 보관합니다
+- **앱마다 하루 곡선** (프로세스 아래쪽): 고른 앱의 오늘을 0시부터 24시까지 그리고, 어제는 옅은 선으로 겹칩니다. 5분에 한 번만 적고, 이 PC 에만 14일 동안 둡니다. 설정 › 하루 기록 에서 끄거나 지울 수 있습니다
+- **한 줄 이유** (한눈에 · 프로세스): "1시간 전보다 540 MB 늘었습니다. 프로세스가 20개에서 24개로 늘어난 만큼입니다" 처럼 왜 늘고 줄었는지 알려 줍니다
+- **앱 예산** (제한): 앱 하나가 이만큼까지만 쓰면 좋겠다고 정해 두면 넘었을 때 알려 줍니다. 원하면 작업 집합을 비우거나 메모리 우선순위를 낮춥니다. 지금 쓰는 창이거나 소리를 내는 동안에는 건드리지 않습니다. 평소 쓰는 만큼에 맞춰 예산을 골라 주는 버튼도 있습니다
+- **누수 예보** (누수 감지 › 예보): 하루 기록에서 가장 낮을 때의 커밋까지 계속 오르는 앱을 찾아, 하루 뒤 얼마쯤일지와 커밋 한도까지 얼마나 남았는지를 근거와 함께 보여 줍니다. 추정이라 빗나갈 수 있습니다
+- **MemUp 이 앱에 한 일** (제한): 언제 어떤 앱에 무엇을 했는지 보이고, 메모리 우선순위를 낮춘 것은 바로 되돌립니다. MemUp 이 갑자기 꺼졌으면 다음에 켤 때 되돌립니다
+- 실험실 **쉬는 창 잠재우기** (Windows 11): 오래 쓰지 않고 최소화해 둔 앱을 살펴본 뒤, 고른 앱만 멈추고 RAM 에서 내립니다. MemUp 이 끝나거나 강제로 꺼져도 Windows 가 바로 깨웁니다. 재운 동안 그 앱의 알림 · 내려받기 · 음악은 멈춥니다
+- 실험실 **게임 앞 준비**: 게임에 남겨 둘 메모리에 모자란 만큼만 다른 앱을 RAM 에서 내리고, 게임이 끝나면 되돌립니다
+- 프로세스 목록이 새로 고쳐져도 고른 줄이 풀리지 않고, 많이 쓰는 순서가 흐트러지지 않습니다
+- 명령줄: `memup photo` · `why` · `day` · `forecast` · `budget`
+
+---
+- **Before and after** (Processes › Take a snapshot, Before and after): save how things are now and compare after opening or using apps. See which apps grew or shrank, which are new and which have more processes. Snapshots can be named; 30 are kept
+- **The day of each app** (bottom of Processes): the selected app from 0:00 to 24:00, with yesterday as a faint line. One sample every 5 minutes, kept only on this PC for 14 days. Switch it off or delete it in Settings › Day record
+- **The reason in one line** (Overview, Processes): for example "540 MB more than 1 h ago. It went from 20 to 24 processes"
+- **App budgets** (Limits): decide how much one app should use at most and be told when it goes over. If you like, its working set is emptied or its memory priority lowered, but never while it is the window in use or playing sound. A button works out a budget from its usual use
+- **Leak outlook** (Leak detection › Outlook): finds apps in the day record whose commit keeps rising even at its lowest, and shows the likely size in a day and the time left to the commit limit, with the data behind it. It is an estimate and can be wrong
+- **What MemUp did to apps** (Limits): what was done to which app and when. A lowered memory priority can be undone at once; if MemUp was cut off, it is undone at the next start
+- Labs, **Suspend idle apps** (Windows 11): looks for minimised apps you have not used for a while, then stops only the ones you tick and moves them out of RAM. Windows wakes them at once if MemUp closes or is killed. Their notifications, downloads and music stop meanwhile
+- Labs, **Get ready for a game**: moves other apps out of RAM only as far as the memory you want to leave is short, and puts them back when the game ends
+- When the process list refreshes, the selected row stays selected and the biggest-first order is kept
+- Command line: `memup photo`, `why`, `day`, `forecast`, `budget`
+
 ## 1.8.0 (2026-12-25) — 새 이름 MemUp (옛 이름 MemNow) · New name: MemUp (formerly MemNow)
 - **이름이 MemUp 으로 바뀌었습니다** (옛 이름 MemNow). 설정과 기록은 그대로 이어집니다. 업데이트하면 바로 가기 이름도 함께 바뀝니다. 명령줄 이름은 `memup` 이고, `memnow` 도 계속 됩니다
 - 새 아이콘과 새 시작 애니메이션, 새 포인트 색

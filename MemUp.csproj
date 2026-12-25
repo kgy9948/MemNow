@@ -14,7 +14,7 @@
     <ApplicationIcon>app.ico</ApplicationIcon>
     <PlatformTarget>AnyCPU</PlatformTarget>
     <Prefer32Bit>false</Prefer32Bit>
-    <Version>1.8.0</Version>
+    <Version>1.9.0</Version>
     <Product>MemUp</Product>
     <Company>NAMU.LABS</Company>
     <AssemblyTitle>MemUp</AssemblyTitle>
@@ -36,7 +36,7 @@
     <Reference Include="System.IO.Compression.FileSystem" />
   </ItemGroup>
   <ItemGroup>
-    <Compile Remove="docs\**;bin\**;obj\**" />
+    <Compile Remove="docs\**;bin\**;obj\**;tests\**" />
     <EmbeddedResource Include="src\i18n_en.tsv" LogicalName="i18n_en.tsv" />
     <EmbeddedResource Include="src\Kit\kit.i18n_en.tsv" LogicalName="kit.i18n_en.tsv" />
     <EmbeddedResource Include="icons\*.png" LogicalName="icon.%(Filename).png" />

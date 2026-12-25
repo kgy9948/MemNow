@@ -28,7 +28,7 @@ namespace MemNow
             if (Updater.HandleApplyUpdate(args)) return 0;
             if (AutoStart.Handle(args, out int ac)) return ac;
             if (args.Length > 0 && args[0] == "--unregister") return Unregister();
-            if (args.Length >= 2 && args[0] == "--shot") { DevShot.Run(args, () => { MainForm.Demo(); return new MainForm(); }); return 0; }
+            if (args.Length >= 2 && args[0] == "--shot") { DevShot.Run(args, () => { MainForm.Demo(); return new MainForm(); }, (f, k) => { if (int.TryParse(Environment.GetEnvironmentVariable("MEMUP_SHOT_SCROLL"), out int y)) MainForm.DemoScroll(f, y); }); return 0; }
             if (args.Length >= 2 && args[0] == "--wizard-shot") { FirstRun.Shot(args); return 0; }
             if (args.Length > 0 && !args[0].StartsWith("--")) return CliMain(args);
             if (args.Length > 0 && (args[0] == "--help" || args[0] == "-h" || args[0] == "/?")) return CliMain(new[] { "help" });
@@ -37,8 +37,10 @@ namespace MemNow
             if (!Kit.SingleInstance()) return 0;
             MainForm.Started = auto;
             FirstRun.Init();   // 설정 파일이 이미 있으면 (업데이트) 첫 실행 마법사를 띄우지 않음 — 무엇이 설정을 쓰기 전에
+            Acts.Leftovers();   // 지난번에 갑자기 꺼져서 낮춘 채로 남은 메모리 우선순위
             Monitor.Start();
-            Kit.RunGui(() => new MainForm());
+            try { Kit.RunGui(() => new MainForm()); }
+            finally { Sleep.WakeAll("MemUp 끝"); Prep.End(null); Acts.UndoAll(); Day.Flush(); }
             return Kit.ExitCode;
         }
 
@@ -73,6 +75,11 @@ namespace MemNow
                     case "export": return ExportCmd(a);
                     case "pagefile": return PageFileCmd();
                     case "labs": return LabsCmd(a);
+                    case "photo": return PhotoCmd(a);
+                    case "why": return WhyCmd(a);
+                    case "day": return DayCmd(a);
+                    case "forecast": return ForecastCmd();
+                    case "budget": return BudgetCmd(a);
                     case "autostart": return AutoStart.Cli(a);
                     case "update": return Updater.Command(a);
                     case "version": Cli.Out("MemUp " + Kit.Version); return 0;
@@ -101,6 +108,11 @@ namespace MemNow
                 ("history [--n 20]", "정리 기록 (수동 · 프리셋 · 명령 줄 · 실험 기능)"),
                 ("exclude list | add <exe> | remove <exe>", "자동 정리 제외 앱 (프리셋 · 실험 기능이 건드리지 않음)"),
                 ("export <파일.csv>", "프로세스 메모리 목록을 CSV 로 저장"),
+                ("photo take [--note <이름>] | list | compare [번호] [번호] | remove <번호>", "전후 사진: 지금 모습을 남기고, 지금이나 다른 사진과 비교 (번호는 list 에 나오는 것)"),
+                ("why [앱]", "왜 이만큼 쓰는지 한 줄로 (앱을 안 주면 PC 전체)"),
+                ("day <앱> [--days 1-14]", "5분마다 모은 하루 기록 (MemUp 이 켜져 있을 때 쌓임)"),
+                ("forecast", "누수 예보 (추정): 최근 7일 기록에서 바닥이 계속 오르는 앱"),
+                ("budget list | add <exe> <MB> [--trim|--low] | remove <exe>", "앱 예산: 넘으면 알림 (MemUp 이 켜져 있을 때)"),
                 ("pagefile", "페이지 파일 (가상 메모리) 크기 · 사용량 · 최고"),
                 (AutoStart.CliHelp, "Windows 와 함께 켜기 (관리자 방식은 확인 창이 한 번 뜸)"),
                 ("labs [list|revert]", "실험실 시스템 튜닝 상태 · 바꾼 Windows 설정을 모두 원래대로 (제거할 때도 자동)") })
@@ -182,6 +194,71 @@ namespace MemNow
             if (Cli.Json) { Cli.JsonOut(SysTweaks.All.Select(t => new Dictionary<string, object> { ["id"] = t.Id, ["changed"] = SysTweaks.HasBackup(t), ["applied"] = SysTweaks.IsApplied(t) }).ToList()); return 0; }
             Cli.Table(new[] { I18n.T("실험 기능"), I18n.T("상태"), I18n.T("바꾸는 값") }, SysTweaks.All.Select(t => (IList<string>)new[] { I18n.T(t.Name), SysTweaks.HasBackup(t) ? I18n.T(SysTweaks.IsApplied(t) ? "켜짐 (되돌릴 수 있음)" : "켜짐 (지금 값이 다름)") : I18n.T("꺼짐"), string.Join("; ", t.Vals.Select(v => v.Name + "=" + v.Value)) }));
             return 0;
+        }
+
+        static int PhotoCmd(List<string> a)
+        {
+            string sub = a.Count > 0 ? a[0].ToLowerInvariant() : "list"; var all = Photos.List();
+            Photo At(string s) => int.TryParse(s, out int i) && i >= 1 && i <= all.Count ? all[i - 1] : null;
+            if (sub == "take") { var p = Photos.Take(DateTime.Now, Mem.Status(), Procs.Snapshot(), Cli.Opt(a, "--note", "")); if (Cli.Json) Cli.JsonOut(new Dictionary<string, object> { ["id"] = p.Id, ["apps"] = p.Apps.Count }); else Cli.Out(I18n.F("사진을 남겼습니다: {0}", p.Label)); return 0; }
+            if (sub == "list")
+            {
+                if (Cli.Json) { Cli.JsonOut(all.Select((p, i) => new Dictionary<string, object> { ["number"] = i + 1, ["id"] = p.Id, ["time"] = p.Time.ToString("yyyy-MM-ddTHH:mm:ss"), ["note"] = p.Note, ["used"] = p.Used }).ToList()); return 0; }
+                if (all.Count == 0) { Cli.Out(I18n.T("남긴 사진이 없습니다. memup photo take 로 찍으세요.")); return 0; }
+                Cli.Table(new[] { "#", I18n.T("시각"), I18n.T("사용 중"), I18n.T("이름") }, all.Select((p, i) => (IList<string>)new[] { (i + 1).ToString(), p.Time.ToString("yyyy-MM-dd HH:mm"), Kit.Size(p.Used), p.Note })); return 0;
+            }
+            if (sub == "remove" && a.Count >= 2) { var p = At(a[1]); if (p == null || !Photos.Remove(p.Id)) { Cli.Err(I18n.F("그런 사진이 없습니다: {0}", a[1])); return 3; } Cli.Out(I18n.F("지웠습니다: {0}", p.Label)); return 0; }
+            if (sub != "compare") { Help(); return 2; }
+            var x = At(a.Count >= 2 ? a[1] : "1"); var y = a.Count >= 3 ? At(a[2]) : Photo.From(DateTime.Now, Mem.Status(), Procs.Snapshot());
+            if (x == null || y == null) { Cli.Err(I18n.T("비교할 사진이 없습니다. memup photo list 로 번호를 확인하세요.")); return 3; }
+            if (y.Time < x.Time) { var z = x; x = y; y = z; }
+            var d = Photos.Compare(x, y);
+            if (Cli.Json) { Cli.JsonOut(new Dictionary<string, object> { ["from"] = x.Time.ToString("yyyy-MM-ddTHH:mm:ss"), ["to"] = y.Time.ToString("yyyy-MM-ddTHH:mm:ss"), ["usedChange"] = y.Used - x.Used, ["apps"] = d.Select(q => new Dictionary<string, object> { ["name"] = q.Name, ["before"] = q.A, ["after"] = q.B, ["change"] = q.Delta, ["processesBefore"] = q.CountA, ["processesAfter"] = q.CountB }).ToList() }); return 0; }
+            string Sign(long v) => (v < 0 ? "-" : "+") + Kit.Size(Math.Abs(v));
+            Cli.Out(x.Label + "  →  " + (a.Count >= 3 ? y.Label : I18n.T("지금")) + "   " + Sign(y.Used - x.Used));
+            Cli.Table(new[] { I18n.T("이름"), I18n.T("그때"), I18n.T("나중"), I18n.T("달라진 만큼"), I18n.T("왜") }, d.Select(q => (IList<string>)new[] { q.Name, Kit.Size(q.A), Kit.Size(q.B), Sign(q.Delta), q.Reason() }));
+            return 0;
+        }
+
+        static int WhyCmd(List<string> a)
+        {
+            var ps = Procs.Snapshot(); var td = Day.Load(DateTime.Today); string s;
+            if (a.Count == 0) s = Why.Pc(Mem.Status(), ps, td, DateTime.Now);
+            else { string n = Exclusions.Norm(a[0]); var g = ps.Where(p => string.Equals(p.Name, n, StringComparison.OrdinalIgnoreCase)).ToList(); if (g.Count == 0) { Cli.Err(I18n.F("찾지 못했습니다: {0}", a[0])); return 3; } s = Why.App(n, g, td, null, DateTime.Now); }
+            if (Cli.Json) Cli.JsonOut(new Dictionary<string, object> { ["why"] = s }); else Cli.Out(s); return 0;
+        }
+
+        static int DayCmd(List<string> a)
+        {
+            int days = int.TryParse(Cli.Opt(a, "--days"), out int dn) ? Math.Max(1, Math.Min(Day.KeepDays, dn)) : 1; if (a.Count == 0) { Cli.Err(I18n.T("앱 이름을 먼저 적으세요 (예: chrome).")); return 2; }
+            string n = Exclusions.Norm(a[0]); var pts = Day.LoadRange(DateTime.Today, days).SelectMany(d => d.Of(n)).ToList();
+            if (Cli.Json) { Cli.JsonOut(pts.Select(p => new Dictionary<string, object> { ["time"] = Day.ToTime(p.Min).ToString("yyyy-MM-ddTHH:mm"), ["privateMb"] = p.Priv, ["commitMb"] = p.Commit, ["processes"] = p.Count }).ToList()); return 0; }
+            if (pts.Count == 0) { Cli.Out(I18n.F("{0} 의 기록이 없습니다.", n)); return 3; }
+            Cli.Table(new[] { I18n.T("시각"), I18n.T("메모리"), I18n.T("커밋"), I18n.T("개수") }, pts.Select(p => (IList<string>)new[] { Day.ToTime(p.Min).ToString("MM-dd HH:mm"), p.Priv + " MB", p.Commit + " MB", p.Count.ToString() })); return 0;
+        }
+
+        static int ForecastCmd()
+        {
+            var st = Mem.Status(); var l = Forecasts.Make(Day.LoadRange(DateTime.Today, 7), (st.CommitLimit - st.CommitTotal) >> 20, new HashSet<string>(Procs.Snapshot().Select(p => p.Name), StringComparer.OrdinalIgnoreCase));
+            if (Cli.Json) { Cli.JsonOut(l.Select(f => new Dictionary<string, object> { ["name"] = f.Name, ["estimate"] = true, ["mbPerHour"] = Math.Round(f.Rate, 1), ["low"] = Math.Round(f.Low, 1), ["high"] = Math.Round(f.High, 1), ["commitMb"] = f.NowMb, ["hoursWatched"] = Math.Round(f.Hours, 1), ["samples"] = f.Samples, ["hoursToLimit"] = f.LimitSoon < 0 ? null : (object)Math.Round(f.LimitSoon, 1) }).ToList()); return 0; }
+            if (l.Count == 0) { Cli.Out(I18n.T("바닥이 계속 오르는 앱이 없거나 기록이 모자랍니다 (켜 둔 채로 세 시간 넘게 필요).")); return 0; }
+            Cli.Table(new[] { I18n.T("이름"), I18n.T("시간마다"), I18n.T("이대로면"), I18n.T("근거") }, l.Select(f => (IList<string>)new[] { f.Name, "+" + f.Rate.ToString("0") + " MB", Forecasts.Outlook(f), Forecasts.Basis(f) })); Cli.Out(I18n.T("추정이라 빗나갈 수 있습니다.")); return 0;
+        }
+
+        static int BudgetCmd(List<string> a)
+        {
+            string sub = a.Count > 0 ? a[0].ToLowerInvariant() : "list";
+            if (sub == "add" && a.Count >= 3)
+            {
+                string act = Cli.Flag(a, "--trim") ? "trim" : Cli.Flag(a, "--low") ? "low" : "tell"; if (a.Count < 3 || !int.TryParse(a[2], out int mb) || mb < 64) { Cli.Err(I18n.T("예산(MB)을 64 이상으로 주세요.")); return 2; }
+                Budgets.Set(a[1], mb, act); Cli.Out(I18n.F("예산을 정했습니다: {0} {1} MB", Exclusions.Norm(a[1]), mb)); return 0;
+            }
+            if (sub == "remove" && a.Count >= 2) { bool ok = Budgets.Remove(a[1]); if (ok) Cli.Out(I18n.F("예산을 지웠습니다: {0}", Exclusions.Norm(a[1]))); else Cli.Err(I18n.F("그 앱의 예산이 없습니다: {0}", Exclusions.Norm(a[1]))); return ok ? 0 : 3; }
+            if (sub != "list") { Help(); return 2; }
+            var ps = Procs.Snapshot(); long Now(Budget b) => ps.Where(p => string.Equals(p.Name, b.App, StringComparison.OrdinalIgnoreCase)).Sum(p => p.PrivateWs);
+            if (Cli.Json) { Cli.JsonOut(Budgets.List.Select(b => new Dictionary<string, object> { ["app"] = b.App, ["mb"] = b.Mb, ["action"] = b.Act, ["now"] = Now(b) }).ToList()); return 0; }
+            if (Budgets.List.Count == 0) { Cli.Out(I18n.T("정해 둔 예산이 없습니다.")); return 0; }
+            Cli.Table(new[] { I18n.T("앱"), I18n.T("예산 (MB)"), I18n.T("지금"), I18n.T("넘으면") }, Budgets.List.Select(b => (IList<string>)new[] { b.App, b.Mb.ToString(), Kit.Size(Now(b)), I18n.T(Budgets.ActNames[Array.IndexOf(Budgets.ActIds, b.Act)]) })); return 0;
         }
 
         static int PageFileCmd()

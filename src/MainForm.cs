@@ -86,8 +86,8 @@ namespace MemNow
             Monitor.Updated += OnSample;
             Presets.Cleaned += OnAutoClean;
             Alerts.Fired += OnAlert;
-            Labs.Notice += OnLabNotice;
-            FormClosed += (s, e) => { Monitor.Updated -= OnSample; Presets.Cleaned -= OnAutoClean; Alerts.Fired -= OnAlert; Labs.Notice -= OnLabNotice; };
+            Labs.Notice += OnLabNotice; Acts.Notice += OnActNotice;
+            FormClosed += (s, e) => { Monitor.Updated -= OnSample; Presets.Cleaned -= OnAutoClean; Alerts.Fired -= OnAlert; Labs.Notice -= OnLabNotice; Acts.Notice -= OnActNotice; };
             if (!Kit.IsAdmin && !DevShot.On) Shown += (s, e) => Banner("관리자 권한이 없어 대기 메모리 · 정리 · 제한 기능이 꺼져 있습니다.", ("닫기", () => Banner(null), false));
             SetupTray();
             // 첫 실행 설정 마법사 (처음 켤 때 한 번 — 이미 쓰던 사람은 Program 에서 완료로 표시)
@@ -143,6 +143,8 @@ namespace MemNow
             var m = new ContextMenuStrip { Renderer = new TMenuRenderer() };
             m.Items.Add(I18n.T("열기"), null, (s, e) => ShowMain());
             m.Items.Add(I18n.T("지금 정리"), null, (s, e) => Task.Run(() => Mem.Clean(true, true, true, false, false, false, "알림 영역")));
+            var wake = m.Items.Add(I18n.T("재워 둔 앱 모두 깨우기"), null, (s, e) => Sleep.WakeAll("알림 영역"));
+            m.Opening += (s, e) => wake.Visible = Sleep.Any;
             m.Items.Add(new ToolStripSeparator());
             m.Items.Add(I18n.T("끝내기"), null, (s, e) => { _exit = true; _tray.Visible = false; foreach (Form f in Application.OpenForms.Cast<Form>().ToList()) f.Close(); });
             _tray.ContextMenuStrip = m;
@@ -152,8 +154,9 @@ namespace MemNow
 
         protected override void OnFormClosing(FormClosingEventArgs e)
         {
+            if (e.CloseReason == CloseReason.WindowsShutDown) { Sleep.WakeAll("Windows 를 끔"); Day.Flush(); }
             // 프리셋 · 제한이 켜져 있으면 창을 닫아도 알림 영역에서 계속 (설정으로 끔)
-            bool busy = Kit.IsAdmin && (Presets.Current != "off" || Procs.Rules.Count > 0) || Alerts.On || _auto;
+            bool busy = Kit.IsAdmin && (Presets.Current != "off" || Procs.Rules.Count > 0) || Alerts.On || _auto || Budgets.List.Count > 0 || Sleep.Any || Prep.Active;
             if (!_exit && !Rebuilding && e.CloseReason == CloseReason.UserClosing && TrayOn && busy)
             {
                 e.Cancel = true; Hide();
@@ -169,6 +172,7 @@ namespace MemNow
         /// <summary>메모리 경고: 창이 보이면 배너, 알림 영역에 있으면 풍선 알림</summary>
         void OnAlert(string msg) => Notify(msg, "메모리 경고");
         void OnLabNotice(string msg) => Notify(msg, "MemUp 실험실");
+        void OnActNotice(string title, string msg) => Notify(msg, title);
         void Notify(string msg, string title)
         {
             try
@@ -204,16 +208,21 @@ namespace MemNow
             var t = T.Cur;
             Header(f, "메모리", "지금 메모리를 어디에 쓰고 있는지, 그리고 정리 · 자동 정리 프리셋.");
             int w = T.Dpi(640);
+            // 지금 재워 두었거나 게임 준비 중이면 맨 위에 (바로 되돌릴 수 있게)
+            int labVer = Sleep.Version + Prep.Version;
+            var asleep = Cards.Asleep(RefreshPage); if (asleep != null) f.Controls.Add(asleep);
+            if (Prep.Active) f.Controls.Add(Cards.GamePrep(RefreshPage));
             var card = new TCard("사용량");
             var big = new Label { AutoSize = true, Font = t.Huge, ForeColor = t.Text, BackColor = Color.Transparent, Margin = new Padding(0, 0, 0, T.Dpi(2)) };
             var sub = L.Text("", true);
+            var why = L.Text("", false, 640); int whyTick = 0;
             var fc = L.Text("", true, 640); fc.ForeColor = t.Warn;
             bool fcOn = Labs.On(Labs.Forecast);
             var pg = L.Text("", true, 640);
             bool pgOn = Labs.On(Labs2.PagingWarn);
             var bar = new StackBar(w);
             var spark = new Spark(w, T.Dpi(90)) { Margin = new Padding(0, T.Dpi(8), 0, 0) };
-            Full(card, big); Full(card, sub); if (fcOn) Full(card, fc); if (pgOn) Full(card, pg); Full(card, bar); Full(card, spark);
+            Full(card, big); Full(card, sub); Full(card, why); if (fcOn) Full(card, fc); if (pgOn) Full(card, pg); Full(card, bar); Full(card, spark);
             f.Controls.Add(card);
 
             var clean = new TCard("정리", Kit.IsAdmin ? "쓰지 않는 메모리를 비워 사용 가능 메모리를 늘립니다" : "관리자 권한이 필요합니다");
@@ -294,6 +303,8 @@ namespace MemNow
             void Update()
             {
                 var s = Monitor.Status; if (s == null) return;
+                if (labVer != Sleep.Version + Prep.Version) { RefreshSoon(); return; }
+                if (whyTick++ % 5 == 0) { string y = Why.Pc(s, Monitor.Processes, Day.Load(DateTime.Today), DateTime.Now); if (why.Text != y) why.Text = y; }
                 big.Text = Kit.Size(s.InUse) + "  /  " + Kit.Size(s.Total);
                 sub.Text = I18n.F("{0}% 사용 중 · 사용 가능 {1}", (int)Math.Round(s.UsedRatio * 100), Kit.Size(s.Available));
                 var parts = new List<(long, Color, string)> { (s.InUse - Math.Max(0, s.Modified), t.Accent, "사용 중") };
@@ -388,11 +399,55 @@ namespace MemNow
             return p;
         }
 
-        sealed class Group { public string Name; public List<PInfo> Ps; public long Priv, Commit, Ws; }
+        sealed class Group
+        {
+            public string Name; public List<PInfo> Ps; public long Priv, Commit, Ws;
+            public override bool Equals(object o) => o is Group g && string.Equals(g.Name, Name, StringComparison.OrdinalIgnoreCase);
+            public override int GetHashCode() => StringComparer.OrdinalIgnoreCase.GetHashCode(Name ?? "");
+        }
+
+        // ── 전후 사진 (프로세스 페이지 안) ──
+        static string _photoA, _photoB;   // 비교하는 두 장의 Id (B 가 null 이면 '지금')
+        void TakePhoto()
+        {
+            var ps = Monitor.Processes; var st = Monitor.Status; if (ps == null || st == null) return;
+            try { var p = Photos.Take(DateTime.Now, st, ps); Banner(I18n.F("{0} 의 모습을 사진으로 남겼습니다. 앱을 켜거나 쓴 뒤에 비교해 보세요.", p.Time.ToString("HH:mm")), ("지금과 비교", () => { Banner(null); _photoA = p.Id; _photoB = null; RefreshPage(); }, true), ("닫기", () => Banner(null), false)); if (_photoA == null) RefreshPage(); }
+            catch (Exception ex) { Dialogs.Error(this, I18n.T("저장하지 못했습니다: ") + ex.Message); }
+        }
+        Control BuildCompare(List<Photo> all, Photo a)
+        {
+            var t = T.Cur; var list = new TList();
+            list.Col("이름", 150).Col("그때", 80, 1).Col("나중", 80, 1).Col("달라진 만큼", 95, 1).Col("왜", 205);
+            var page = ListFrame("전후 비교", "두 순간 사이에 어떤 앱이 얼마나 늘고 줄었는지 봅니다. 4 MB 보다 적게 달라진 앱은 빼고 보여 줍니다.", list, out var tools, out var status);
+            var ca = new TCombo(190, all.Select(x => (object)x.Label).ToArray()) { SelectedIndex = all.IndexOf(a) };
+            var cb = new TCombo(190, new object[] { I18n.T("지금") }.Concat(all.Select(x => (object)x.Label)).ToArray()) { SelectedIndex = _photoB == null ? 0 : 1 + all.FindIndex(x => x.Id == _photoB) };
+            var arrow = L.Text("→"); arrow.Margin = new Padding(0, T.Dpi(7), T.Dpi(6), 0);
+            var name = new TButton("이름 붙이기"); var del = new TButton("사진 지우기"); var back = new TButton("비교 끝내기", BtnKind.Primary);
+            foreach (var c in new Control[] { ca, arrow, cb, back, name, del }) tools.Controls.Add(c);
+            ca.SelectedIndexChanged += (s, e) => { _photoA = all[ca.SelectedIndex].Id; RefreshPage(); };
+            cb.SelectedIndexChanged += (s, e) => { _photoB = cb.SelectedIndex <= 0 ? null : all[cb.SelectedIndex - 1].Id; RefreshPage(); };
+            back.Click += (s, e) => { _photoA = _photoB = null; RefreshPage(); };
+            name.Click += (s, e) => { var v = Dialogs.Input(this, "왼쪽 사진에 붙일 이름 (예: 게임 켜기 전)", a.Note); if (v == null) return; try { Photos.Rename(a, v); } catch (Exception ex) { Dialogs.Error(this, I18n.T("저장하지 못했습니다: ") + ex.Message); } RefreshPage(); };
+            del.Click += (s, e) => { if (!Dialogs.Confirm(this, I18n.F("왼쪽 사진 ({0}) 을 지웁니다.", a.Label), "지우기", "취소", true)) return; Photos.Remove(a.Id); if (_photoB == a.Id) _photoB = null; _photoA = null; RefreshPage(); };
+            var fixedB = _photoB == null ? null : all.FirstOrDefault(x => x.Id == _photoB);
+            void Fill()
+            {
+                var b = fixedB ?? Photo.From(DateTime.Now, Monitor.Status, Monitor.Processes);
+                var d = Photos.Compare(a, b); string Sign(long v) => (v > 0 ? "+" : v < 0 ? "−" : "") + Kit.Size(Math.Abs(v));
+                int top = list.TopItem?.Index ?? 0;
+                list.SetRows(d.Select(x => new TRow(x.Name, x.Name, x.CountA == 0 ? "—" : Kit.Size(x.A), x.CountB == 0 ? "—" : Kit.Size(x.B), Sign(x.Delta), x.Reason()) { Fore = x.Delta >= 300L << 20 ? t.Warn : (Color?)null }.K(x.Name, x.A, x.B, x.Delta, x.Reason())));
+                try { if (top > 0 && top < list.Rows.Count) list.TopItem = list.Items[top]; } catch { }
+                status.Text = I18n.F("PC 전체 {0} → {1} ({2}) · 늘어난 앱 {3}개 · 줄어든 앱 {4}개", Kit.Size(a.Used), Kit.Size(b.Used), Sign(b.Used - a.Used), d.Count(x => x.Delta > 0), d.Count(x => x.Delta < 0));
+            }
+            Fill(); if (fixedB == null) _live = Fill;
+            return page;
+        }
 
         Control BuildProcs()
         {
             var t = T.Cur;
+            var photos = Photos.List(); var pa = _photoA == null ? null : photos.FirstOrDefault(x => x.Id == _photoA);
+            if (pa != null) return BuildCompare(photos, pa);
             var list = new TList { BarColumn = 5 };
             list.Col("이름", 240).Col("메모리", 100, 1).Col("커밋", 100, 1).Col("작업 집합", 100, 1).Col("PID · 개수", 90, 1).Col("차지하는 비율", 200);
             var page = ListFrame("프로세스", "메모리 = 작업 관리자와 같은 '개인 작업 집합'. 커밋 = 그 앱이 예약한 전체 메모리. 오른쪽 클릭으로 정리 · 제한 · 끝내기.", list, out var tools, out var status);
@@ -401,6 +456,20 @@ namespace MemNow
             var csv = new TButton("CSV 로 저장", BtnKind.Normal, "") { Margin = new Padding(T.Dpi(12), 0, 0, 0) };
             csv.Click += (s, e) => SaveCsv();
             tools.Controls.Add(grp); tools.Controls.Add(search); tools.Controls.Add(csv);
+            var shot = new TButton("사진 찍기"); shot.Click += (s, e) => TakePhoto(); tools.Controls.Add(shot);
+            if (photos.Count > 0) { var cmp = new TButton("전후 비교"); cmp.Click += (s, e) => { _photoA = photos[0].Id; _photoB = null; RefreshPage(); }; tools.Controls.Add(cmp); }
+            // 고른 앱의 하루 곡선과 한 줄 이유 (고르지 않았으면 가장 많이 쓰는 앱)
+            var strip = new DayStrip { Dock = DockStyle.Bottom }; page.Controls.Add(strip); page.Controls.SetChildIndex(strip, 1);
+            page.Resize += (s, e) => strip.Visible = page.ClientSize.Height >= T.Fh(430);
+            bool filling = false, sorted = false;   // 머리글을 누르기 전에는 늘 많이 쓰는 순서
+            void Strip()
+            {
+                if (filling) return; var tag = (list.SelectedRows.FirstOrDefault() ?? list.Rows.OrderByDescending(x => (long)x.Keys[1]).FirstOrDefault())?.Tag;
+                string n = (tag as Group)?.Name ?? (tag as PInfo)?.Name; if (n == null) { strip.Show("", 0, "", null, null); return; }
+                var g = Monitor.Processes.Where(x => string.Equals(x.Name, n, StringComparison.OrdinalIgnoreCase)).ToList(); var td = Day.Load(DateTime.Today);
+                strip.Show(n, g.Sum(x => x.PrivateWs), Why.App(n, g, td, Procs.Leaks(), DateTime.Now), td, Day.Load(DateTime.Today.AddDays(-1)));
+            }
+            list.SelectedIndexChanged += (s, e) => Strip(); list.VirtualItemsSelectionRangeChanged += (s, e) => Strip();
             try { SendMessage(search.Box.Handle, 0x1501, (IntPtr)1, I18n.T("이름으로 찾기")); } catch { }
             list.Sortable = true;
             void Fill()
@@ -426,13 +495,13 @@ namespace MemNow
                         rows.Add(new TRow(p, p.Name, Kit.Size(p.PrivateWs), Kit.Size(p.Commit), Kit.Size(p.WorkingSet), p.Pid.ToString(), Pct(p.PrivateWs, total)) { Bar = p.PrivateWs / (double)total }
                             .K(p.Name, p.PrivateWs, p.Commit, p.WorkingSet, p.Pid, p.PrivateWs));
                     }
-                if (list.Rows.Count == 0 && !_sorted) { rows.Sort((a, b) => ((long)b.Keys[1]).CompareTo((long)a.Keys[1])); }
+                if (!sorted) { rows.Sort((a, b) => ((long)b.Keys[1]).CompareTo((long)a.Keys[1])); }
                 int top = list.TopItem?.Index ?? 0;
-                list.SetRows(rows);
+                filling = true; list.SetRows(rows); filling = false; Strip();
                 try { if (top > 0 && top < rows.Count) list.TopItem = list.Items[top]; } catch { }
                 status.Text = I18n.F("프로세스 {0}개 · 개인 작업 집합 합계 {1}", ps.Count, Kit.Size(ps.Sum(p => p.PrivateWs)));
             }
-            list.ColumnClick += (s, e) => _sorted = true;
+            list.ColumnClick += (s, e) => sorted = true;
             grp.CheckedChanged += (s, e) => { _group = grp.Checked; list.SetRows(new TRow[0]); Fill(); };
             search.Box.TextChanged += (s, e) => Fill();
             list.RowMenu = r => ProcMenu(r);
@@ -441,7 +510,6 @@ namespace MemNow
             _live = Fill;
             return page;
         }
-        static bool _sorted;
 
         void SaveCsv()
         {
@@ -468,7 +536,13 @@ namespace MemNow
             string name = ps[0].Name;
             var m = new ContextMenuStrip();
             m.Items.Add(I18n.T("작업 집합 비우기"), null, (s, e) => { int n = ps.Count(p => Procs.Trim(p.Pid)); Banner(I18n.F("{0}: {1}개 프로세스의 작업 집합을 비웠습니다.", name, n), ("닫기", () => Banner(null), false)); Monitor.Sample(); });
-            m.Items.Add(I18n.T("메모리 우선순위 낮추기"), null, (s, e) => { int n = ps.Count(p => Procs.SetPriority(p.Pid, 1)); Banner(I18n.F("{0}: {1}개 프로세스의 메모리 우선순위를 낮췄습니다.", name, n), ("닫기", () => Banner(null), false)); });
+            m.Items.Add(I18n.T("메모리 우선순위 낮추기"), null, (s, e) =>
+            {
+                var a = Acts.Lower(name, ps, I18n.T("직접 고름"), 1, true);
+                if (a == null) { Banner(I18n.F("{0}: 낮추지 못했습니다 (권한이 없거나 이미 낮음).", name), ("닫기", () => Banner(null), false)); return; }
+                Banner(I18n.F("{0}: {1}개 프로세스의 메모리 우선순위를 낮췄습니다.", name, a.Prio.Count), ("되돌리기", () => { Acts.Undo(a); Banner(null); }, false), ("닫기", () => Banner(null), false));
+            });
+            m.Items.Add(I18n.T("예산 정하기…"), null, (s, e) => { Cards.NewApp = name; Cards.NewMb = (int)Math.Max(64, ps.Sum(p => p.PrivateWs) / 1048576 * 6 / 5 / 64 * 64); ShowPage("limits"); });
             m.Items.Add(I18n.T("제한 규칙 만들기…"), null, (s, e) => { _newRuleExe = name + ".exe"; _newRuleMb = (int)Math.Max(64, ps.Max(p => p.PrivateWs) / 1048576 / 64 * 64); ShowPage("limits"); });
             m.Items.Add(new ToolStripSeparator());
             m.Items.Add(I18n.T("파일 위치 열기"), null, (s, e) => { var p = ps.FirstOrDefault(x => x.Path != null); if (p != null) Kit.Reveal(p.Path); });
@@ -478,7 +552,7 @@ namespace MemNow
                 foreach (var p in ps) Procs.Kill(p.Pid);
                 Monitor.Sample();
             });
-            foreach (ToolStripItem it in m.Items) it.Enabled = Kit.IsAdmin || it.Text == I18n.T("파일 위치 열기") || it.Text == I18n.T("끝내기");
+            foreach (ToolStripItem it in m.Items) it.Enabled = Kit.IsAdmin || it.Text == I18n.T("예산 정하기…") || it.Text == I18n.T("파일 위치 열기") || it.Text == I18n.T("끝내기");
             bool excluded = Exclusions.Set().Contains(name);
             m.Items.Insert(3, new ToolStripMenuItem(I18n.T(excluded ? "자동 정리 제외 풀기" : "자동 정리에서 제외"), null, (s, e) =>
             {
@@ -489,14 +563,42 @@ namespace MemNow
         }
 
         // ── 누수 감지 ──
+        static bool _ahead;   // 누수 감지 페이지에서 예보를 보는 중
+        TSegment LeakTabs() { var g = new TSegment(I18n.T("지금 (최근 30분)"), I18n.T("예보 (며칠 · 추정)")) { SelectedIndex = _ahead ? 1 : 0, Margin = new Padding(0, 0, T.Dpi(12), 0) }; g.SelectedIndexChanged += (s, e) => { _ahead = g.SelectedIndex == 1; BeginInvoke(new Action(RefreshPage)); }; return g; }
+        Control BuildForecast()
+        {
+            var t = T.Cur; var list = new TList();
+            list.Col("이름", 140).Col("지금", 75, 1).Col("시간마다", 80, 1).Col("이대로면", 310).Col("근거", 200);
+            var page = ListFrame("누수 예보", "하루 기록에서 가장 낮을 때의 커밋까지 계속 올라가는 앱을 찾아, 이대로 두면 어떻게 될지 어림합니다. 추정이라 빗나갈 수 있습니다.", list, out var tools, out var status);
+            tools.Controls.Add(LeakTabs());
+            var graph = new ForecastGraph { Dock = DockStyle.Bottom, Visible = false }; page.Controls.Add(graph); page.Controls.SetChildIndex(graph, 1);
+            int ver = -1; bool busy = false; List<Forecast> l = null;
+            void Pick() { graph.F = list.SelectedRows.FirstOrDefault()?.Tag as Forecast ?? l?.FirstOrDefault(); graph.Visible = graph.F != null; graph.Invalidate(); }
+            async void Fill()
+            {
+                if (busy || ver == Day.Version) return; busy = true; ver = Day.Version; if (l == null) status.Text = I18n.T("기록을 읽는 중…");
+                var st = Monitor.Status; var alive = new HashSet<string>(Monitor.Processes.Select(p => p.Name), StringComparer.OrdinalIgnoreCase);
+                long free = st == null ? 0 : (st.CommitLimit - st.CommitTotal) >> 20; double hours = 0;
+                var r = await Task.Run(() => { var d = Day.LoadRange(DateTime.Today, 7); hours = d.Sum(x => x.Sys.Count) * Day.Step / 60.0; return Forecasts.Make(d, free, alive); });
+                busy = false; if (page.IsDisposed) return; l = r;
+                list.SetRows(l.Select(x => new TRow(x, x.Name, Kit.Size(x.NowMb * 1048576.0), "+" + x.Rate.ToString("0") + " MB", Forecasts.Outlook(x), Forecasts.Basis(x)) { Fore = x.LimitSoon >= 0 && x.LimitSoon < 48 ? t.Danger : t.Warn }.K(x.Name, x.NowMb, x.Rate, x.LimitSoon < 0 ? 1e9 : x.LimitSoon, x.Hours)));
+                status.Text = !Day.On ? I18n.T("하루 기록이 꺼져 있습니다 (설정 › 하루 기록).") : l.Count > 0 ? I18n.F("추정 {0}개 · 최근 7일 가운데 기록 {1}시간 · 시간은 PC 가 켜져 있는 동안만 셉니다", l.Count, (int)hours) : hours < Forecasts.MinHours + 0.5 ? I18n.F("기록이 {0}시간뿐입니다. 앱이 켜진 채로 세 시간 넘게 모이면 예보할 수 있습니다.", hours.ToString("0.#")) : I18n.F("기록 {0}시간에서 바닥이 계속 오르는 앱이 없습니다.", (int)hours);
+                Pick();
+            }
+            list.SelectedIndexChanged += (s, e) => Pick(); list.VirtualItemsSelectionRangeChanged += (s, e) => Pick();
+            list.RowMenu = r => { var ps = Monitor.Processes.Where(x => string.Equals(x.Name, ((Forecast)r.Tag).Name, StringComparison.OrdinalIgnoreCase)).ToList(); return ps.Count == 0 ? null : ProcMenu(new TRow(new Group { Name = ps[0].Name, Ps = ps })); };
+            Fill(); _live = Fill;
+            return page;
+        }
         Control BuildLeaks()
         {
+            if (_ahead) return BuildForecast();
             var t = T.Cur;
             var list = new TList();
             list.Col("이름", 220).Col("PID", 80, 1).Col("증가 속도", 120, 1).Col("처음 → 지금", 200, 1).Col("관찰", 90, 1).Col("확신도", 90, 1);
             var page = ListFrame("누수 감지", "MemUp 이 켜져 있는 동안 10초마다 각 앱의 커밋 메모리를 기록해, 꾸준히 늘기만 하는 앱을 찾습니다 (5분 이상 관찰 · 분당 1 MB 이상 · 직선에 가까운 증가).", list, out var tools, out var status);
             var spark = new Spark(T.Dpi(420), T.Dpi(46)) { Line = t.Warn, Fit = true, Margin = new Padding(T.Dpi(12), 0, 0, 0) };
-            tools.Controls.Add(spark);
+            tools.Controls.Add(LeakTabs()); tools.Controls.Add(spark);
             void Fill()
             {
                 var leaks = Procs.Leaks();
@@ -560,6 +662,10 @@ namespace MemNow
             Full(cur, Sub("규칙은 다음에 프로세스가 실행될 때도 적용됩니다. 이미 걸린 하드 상한은 그 프로세스가 끝날 때까지 유지됩니다."));
             f.Controls.Add(cur);
 
+            var bud = Cards.Budget(this, RefreshPage, out var live); f.Controls.Add(bud);
+            var done = Cards.Done(RefreshPage); if (done != null) f.Controls.Add(done);
+            _live = live;
+
             // 자동 정리 제외 앱
             var exl = Exclusions.List;
             var exc = new TCard("자동 정리 제외", "여기 있는 앱은 자동 정리 프리셋(효율 · 극한)과 실험 기능이 작업 집합을 비우거나 메모리 우선순위를 낮추지 않습니다 (게임 · 방송 · 음악 앱 등)");
@@ -600,6 +706,7 @@ namespace MemNow
             Full(c, L.Row(L.Text(I18n.T("기준"), false), pc));
             f.Controls.Add(AutoStart.Card(this));
             f.Controls.Add(c);
+            f.Controls.Add(Cards.DayCard(this));
 
             var fr = new TCard("처음 설정", "화면 · 언어 → 시작 · 알림 영역 → 메모리 → 실험실 순서로 고르는 안내를 다시 엽니다");
             var again = new TButton("처음 설정 다시", BtnKind.Normal, "");
@@ -618,20 +725,27 @@ namespace MemNow
             Full(warn, wl);
             f.Controls.Add(warn);
 
-            f.Controls.Add(LabsUI.FeatureCard(this));
+            f.Controls.Add(LabsUI.FeatureCard(this, null, k => { if (k == Sleep.Key || k == Prep.Key) BeginInvoke(new Action(RefreshPage)); }));
+            int ver = Sleep.Version + Prep.Version;
+            if (Labs.On(Sleep.Key)) { var a = Cards.Asleep(RefreshPage); if (a != null) f.Controls.Add(a); f.Controls.Add(Cards.SleepPlan(this, RefreshPage)); }
+            if (Labs.On(Prep.Key)) f.Controls.Add(Cards.GamePrep(RefreshPage));
+            _live = () => { if (ver != Sleep.Version + Prep.Version) { ver = Sleep.Version + Prep.Version; RefreshSoon(); } };
             f.Controls.Add(LabsUI.SysCard(this, msg => Banner(msg, ("닫기", () => Banner(null), false)), RefreshPage));
         }
 
+        internal static void DemoScroll(KitForm f, int y) { foreach (var p in ((MainForm)f).Content.Controls.OfType<Panel>().Where(p => p.AutoScroll)) p.AutoScrollPosition = new Point(0, T.Dpi(y)); }
         // DevShot 용 예시
         public static void Demo()
         {
-            Procs.DryRun = true; AutoStart.Demo = new AutoState { Mode = "admin-quiet", Delay = 10, Copy = true };
+            Procs.DryRun = true; DemoData.Install(); if (Environment.GetEnvironmentVariable("MEMUP_SHOT_LABS") != null) { Labs.Set(Sleep.Key, true); Labs.Set(Prep.Key, true); Prep.TargetGb = 16; Cards.DemoNaps(); }
+            if (Environment.GetEnvironmentVariable("MEMUP_SHOT_AHEAD") != null) { _ahead = true; _photoA = "demo1"; }
+            AutoStart.Demo = new AutoState { Mode = "admin-quiet", Delay = 10, Copy = true };
             _ram = new RamInfo { Slots = 4, MaxCapacity = 128L << 30 };
             _ram.Modules.Add(new RamModule { Slot = "DIMM_A2", Bank = "BANK 1", Maker = "SK hynix", Part = "HMCG88AGBUA081N", Capacity = 16L << 30, Speed = 5600, Configured = 4800, VoltageMv = 1100, Type = "DDR5", Form = "DIMM" });
             _ram.Modules.Add(new RamModule { Slot = "DIMM_B2", Bank = "BANK 3", Maker = "SK hynix", Part = "HMCG88AGBUA081N", Capacity = 16L << 30, Speed = 5600, Configured = 4800, VoltageMv = 1100, Type = "DDR5", Form = "DIMM" });
             _ram.Modules.Add(new RamModule { Empty = true, Slot = "(빈 슬롯)" }); _ram.Modules.Add(new RamModule { Empty = true, Slot = "(빈 슬롯)" });
             Monitor.Sample();
-            var s = Monitor.Status; if (s.Standby < 0) { s.Standby = s.Available * 6 / 10; s.Free = s.Available - s.Standby; s.Modified = 300L << 20; s.Compressed = 420L << 20; }
+            var s = Monitor.Status;
             var rnd = new Random(3);
             lock (Procs.SysHist) { Procs.SysHist.Clear(); double v = 0.55; for (int i = 0; i < 300; i++) { v = Math.Max(0.3, Math.Min(0.9, v + (rnd.NextDouble() - 0.48) * 0.02)); Procs.SysHist.Add((DateTime.Now.AddSeconds(-600 + i * 2), (long)(v * s.Total), 0)); } }
             Procs.Seed(91234, "ExampleApp", 420L << 20, 6.5, 18); Procs.Seed(91235, "browser-helper", 180L << 20, 1.6, 25);

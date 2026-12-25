@@ -18,9 +18,14 @@ namespace MemNow
         public int Pid, Parent, Session, Threads, Handles;
         public string Name;
         public long PrivateWs, WorkingSet, Commit, PeakWorkingSet;
+        /// <summary>켜진 뒤로 쓴 CPU 시간(100ns) · 읽고 쓴 바이트 (쉬고 있는지 볼 때)</summary>
+        public long Cpu, Io;
         public DateTime Started;
         string _path; bool _pathTried;
-        public string Path { get { if (!_pathTried) { _pathTried = true; _path = Procs.ImagePath(Pid); } return _path; } }
+        public string Path { get { if (!_pathTried) { _pathTried = true; _path = Procs.ImagePath(Pid); } return _path; } set { _pathTried = true; _path = value; } }
+        // 표본마다 새로 만들어도 같은 프로세스면 같은 것으로 (목록에서 고른 줄이 풀리지 않게)
+        public override bool Equals(object o) => o is PInfo p && p.Pid == Pid && p.Started == Started;
+        public override int GetHashCode() => Pid;
     }
 
     public sealed class Leak { public int Pid; public string Name; public double MbPerMin; public long Start, Now; public double Minutes, R2; }
@@ -60,11 +65,14 @@ namespace MemNow
         public static List<PInfo> Last;
         /// <summary>시연(스크린샷) 모드: 규칙 · 프리셋을 실제로 적용하지 않음</summary>
         public static bool DryRun;
+        /// <summary>시험 · 스크린샷용 가짜 프로세스 목록 (null 이면 진짜)</summary>
+        public static Func<List<PInfo>> Fake;
         static int _bufSize = 1 << 20;
 
         /// <summary>모든 프로세스 한 번에 (64비트 구조 기준, 32비트면 Process 클래스로)</summary>
         public static List<PInfo> Snapshot()
         {
+            if (Fake != null) return Last = Fake();
             var list = new List<PInfo>();
             if (IntPtr.Size != 8) { foreach (var p in Process.GetProcesses()) try { list.Add(new PInfo { Pid = p.Id, Name = p.ProcessName, WorkingSet = p.WorkingSet64, PrivateWs = p.PrivateMemorySize64, Commit = p.PrivateMemorySize64 }); } catch { } return Last = list; }
             IntPtr buf = IntPtr.Zero;
@@ -95,6 +103,8 @@ namespace MemNow
                         PeakWorkingSet = Marshal.ReadInt64(e, 136),
                         WorkingSet = Marshal.ReadInt64(e, 144),
                         Commit = Marshal.ReadInt64(e, 184),
+                        Cpu = Marshal.ReadInt64(e, 40) + Marshal.ReadInt64(e, 48),
+                        Io = Marshal.ReadInt64(e, 232) + Marshal.ReadInt64(e, 240) + Marshal.ReadInt64(e, 248),
                     };
                     long ct = Marshal.ReadInt64(e, 32);
                     try { p.Started = ct > 0 ? DateTime.FromFileTime(ct) : DateTime.MinValue; } catch { }
@@ -112,6 +122,7 @@ namespace MemNow
 
         public static string ImagePath(int pid)
         {
+            if (Fake != null) return null;
             var h = OpenProcess(QUERY_LIMITED, false, pid);
             if (h == IntPtr.Zero) return null;
             try { var sb = new StringBuilder(1024); int n = sb.Capacity; return QueryFullProcessImageName(h, 0, sb, ref n) ? sb.ToString() : null; }
@@ -135,6 +146,16 @@ namespace MemNow
             var h = OpenProcess(SET_INFO, false, pid);
             if (h == IntPtr.Zero) return false;
             try { var mp = new MEMORY_PRIORITY_INFORMATION { MemoryPriority = prio }; return SetProcessInformation(h, 0 /*ProcessMemoryPriority*/, ref mp, 4); }
+            finally { CloseHandle(h); }
+        }
+
+        [DllImport("kernel32.dll")] static extern bool GetProcessInformation(IntPtr h, int cls, out MEMORY_PRIORITY_INFORMATION info, int size);
+        /// <summary>지금 메모리 우선순위 (0 = 읽지 못함). 낮추기 전에 읽어 두었다가 그대로 되돌림</summary>
+        public static uint GetPriority(int pid)
+        {
+            var h = OpenProcess(QUERY_LIMITED, false, pid);
+            if (h == IntPtr.Zero) return 0;
+            try { return GetProcessInformation(h, 0, out var mp, 4) ? mp.MemoryPriority : 0; }
             finally { CloseHandle(h); }
         }
 
@@ -384,6 +405,10 @@ namespace MemNow
                 Alerts.Tick(st, ps);
                 Labs.Tick(st, ps);
                 Labs2.Tick(st, ps);
+                Day.Tick(DateTime.Now, st, ps);
+                Budgets.Tick(DateTime.Now, ps);
+                Rest.Tick(DateTime.Now, ps);
+                Prep.Tick(DateTime.Now, ps);
                 Updated?.Invoke();
             }
             catch (Exception ex) { Kit.Log("표본 실패: " + ex.Message); }

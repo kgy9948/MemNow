@@ -69,8 +69,11 @@ namespace MemNow
 
         public static long PageSize = Environment.SystemPageSize;
 
+        /// <summary>시험 · 스크린샷용 가짜 상태 (null 이면 진짜)</summary>
+        public static Func<MemStatus> Fake;
         public static MemStatus Status()
         {
+            if (Fake != null) return Fake();
             var s = new MemStatus();
             var m = new MEMORYSTATUSEX { dwLength = (uint)Marshal.SizeOf(typeof(MEMORYSTATUSEX)) };
             if (GlobalMemoryStatusEx(ref m)) { s.Total = (long)m.ullTotalPhys; s.Available = (long)m.ullAvailPhys; s.Load = (int)m.dwMemoryLoad; }

@@ -488,6 +488,8 @@ namespace MemNow
             new Def { Key = Labs.Forecast, Name = "가득 참 예측", Desc = "한눈에 페이지에 최근 5분 추세로 RAM 이 가득 차거나 커밋이 한도에 닿기까지 남은 시간을 보여 줍니다. 추세가 바뀌면 크게 틀릴 수 있습니다." },
             new Def { Key = Labs2.MinTrim, Name = "최소화 앱 비우기", Admin = true, Desc = "모든 창이 10분 넘게 최소화된 앱의 작업 집합을 한 번 비워 다른 앱이 RAM 을 쓰게 합니다 (제외 앱 빼고). 다시 열 때 잠깐 느릴 수 있습니다." },
             new Def { Key = Labs2.PagingWarn, Name = "페이징 경고", Desc = "RAM 이 모자라 디스크(페이지 파일)에서 계속 읽어 들이면 (최근 1분 평균 초당 2 MB 이상 · 사용률 85% 이상) 알리고, 한눈에 페이지에 지금 속도를 보여 줍니다." },
+            new Def { Key = Sleep.Key, Name = "쉬는 창 잠재우기", Desc = "오래 쓰지 않고 최소화해 둔 앱을 살펴본 뒤, 고른 앱만 멈춰 두고 RAM 에서 내립니다 (Windows 11). 앱에 따라 다시 열 때 연결이 끊겨 있거나 잠깐 멈칫할 수 있습니다. 끄면 모두 깨어납니다." },
+            new Def { Key = Prep.Key, Name = "게임 앞 준비", Desc = "게임을 켜기 전에, 남겨 둘 메모리에 모자란 만큼만 다른 앱을 RAM 에서 내리고 게임이 끝나면 되돌립니다. 다른 앱을 다시 열 때 처음 몇 초가 느릴 수 있고, 메모리가 이미 넉넉하면 효과가 없습니다." },
         };
 
         /// <summary>켜져 있는 실험 기능 이름 (한국어 그대로)</summary>
@@ -496,7 +498,7 @@ namespace MemNow
         static void Desc(TCard c, Label d) { c.Body.Controls.Add(d, 0, c.Body.RowCount++); c.Body.SetColumnSpan(d, 2); }
 
         /// <summary>실험 기능 켜고 끄기. wrap: 마법사가 키보드 초점 줄로 감쌀 때 (컨트롤, Space 동작)</summary>
-        public static TCard FeatureCard(IWin32Window owner, Func<Control, Action, Control> wrap = null)
+        public static TCard FeatureCard(IWin32Window owner, Func<Control, Action, Control> wrap = null, Action<string> changed = null)
         {
             var c = new TCard("실험 기능");
             foreach (var d in Features)
@@ -508,7 +510,9 @@ namespace MemNow
                 {
                     if (busy) return;
                     if (ck.Checked && dd.Confirm != null && !Dialogs.Confirm(owner, I18n.T(dd.Confirm), "켜기", "취소", true)) { busy = true; ck.Checked = false; busy = false; return; }
-                    Labs.Set(dd.Key, ck.Checked);
+                    if (!ck.Checked && dd.Key == Sleep.Key) Sleep.WakeAll("실험실에서 끔");
+                    if (!ck.Checked && dd.Key == Prep.Key) Prep.End(null);
+                    Labs.Set(dd.Key, ck.Checked); changed?.Invoke(dd.Key);
                 };
                 ck.Enabled = !d.Admin || Kit.IsAdmin;
                 KitForm.Full(c, wrap == null ? ck : wrap(ck, () => { if (ck.Enabled) ck.Checked = !ck.Checked; }));
