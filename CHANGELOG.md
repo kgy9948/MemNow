@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.9.1 (2026-12-25) — 창 크기와 업데이트 고침 · Window size and update fixes
+- MemUp 창을 최대화하거나 최소화했다가 되돌릴 때마다 조금씩 길어져 아래쪽이 화면 밖으로 나가던 문제를 고쳤습니다
+- 앱 안에서 업데이트하면 지금 쓰는 MemUp 이 그 자리에서 바뀝니다. 모든 사용자용으로 폴더를 직접 골라 설치했을 때 사용자 폴더에 하나 더 깔리고 쓰던 것은 옛 버전으로 남던 문제를 고쳤습니다
+
+---
+- The MemUp window no longer gets taller every time it comes back from maximised or minimised, which pushed its lower part off the screen
+- Updating from inside the app now replaces the MemUp you use. If it was installed for all users in a folder of your choice, a second copy went into your user folder and the one in use stayed old
+
 ## 1.9.0 (2026-12-25) — 왜 늘었는지 보이는 메모리 · See why memory grew
 - **전후 사진** (프로세스 › 사진 찍기 · 전후 비교): 지금 모습을 남겨 두고, 앱을 켜거나 쓴 뒤와 비교합니다. 어떤 앱이 얼마나 늘고 줄었는지, 새로 켜졌는지, 프로세스가 늘었는지가 나옵니다. 이름을 붙일 수 있고 30장까지 보관합니다
 - **앱마다 하루 곡선** (프로세스 아래쪽): 고른 앱의 오늘을 0시부터 24시까지 그리고, 어제는 옅은 선으로 겹칩니다. 5분에 한 번만 적고, 이 PC 에만 14일 동안 둡니다. 설정 › 하루 기록 에서 끄거나 지울 수 있습니다
